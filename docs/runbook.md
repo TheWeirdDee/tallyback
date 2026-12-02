@@ -70,3 +70,13 @@ is not part of `--scenario all`. Commit only records whose `evidence:verify` res
 Back up PostgreSQL nightly and before each migration, and test a restore. The web and API can be rolled back
 independently of the chain: on-chain decisions do not depend on them. The projection is derived from indexed chain
 events by a pure function, so it can be recomputed; the worker's pipeline tests re-project from stored events.
+
+## 8. Troubleshooting
+
+- **Scripts cannot reach the RPC endpoints behind an HTTP proxy** (`getaddrinfo ENOTFOUND`): Node does not read
+  proxy variables by default. Run with `NODE_USE_ENV_PROXY=1` (Node 22.21 or newer), for example
+  `NODE_USE_ENV_PROXY=1 pnpm contracts:deploy --dry-run`.
+- **Create wallets** with `pnpm wallet:new <name>` (encrypted keystore, only the address is printed), then fund the
+  addresses with test tokens.
+- **Preflight failures** from `contracts:deploy` and `smoke:live` list exactly which wallet needs which token and
+  nothing is sent until they pass.
