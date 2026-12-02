@@ -218,6 +218,8 @@ export const chainEvents = pgTable(
     kind: text("kind").notNull(),
     decoded: jsonb("decoded").notNull(),
     invoiceOnchainId: text("invoice_onchain_id"),
+    /** Operation id for coordinator operation events and escrow results, for invoice linkage. */
+    opId: text("op_id"),
     canonical: boolean("canonical").notNull().default(true),
     finality: text("finality").notNull().default("included"),
     firstObservedAt: ts("first_observed_at").notNull().defaultNow(),
@@ -229,6 +231,7 @@ export const chainEvents = pgTable(
     index("chain_events_height_idx").on(t.chainId, t.canonical, t.blockNumber),
     index("chain_events_invoice_idx").on(t.invoiceOnchainId, t.canonical),
     index("chain_events_tx_idx").on(t.txHash),
+    index("chain_events_op_idx").on(t.opId),
   ],
 );
 

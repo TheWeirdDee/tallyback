@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./abi": "./src/generated/abi.ts",
-    "./node": "./src/node/index.ts"
+    "./node": "./src/node/index.ts",
+    "./events": "./src/events.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

@@ -302,6 +302,13 @@ contract RecoveryTest is Harness {
         assertEq(coord.debt(), 0);
     }
 
+    function test_cronRecordsItsLastWakeupForHealth() public {
+        assertEq(coord.lastCronAt(), 0);
+        vm.warp(_now() + 100);
+        _runCron();
+        assertEq(coord.lastCronAt(), _now());
+    }
+
     function test_cronCanBeSwitchedOffAndOnByOperator() public {
         vm.prank(operator);
         coord.setCronEnabled(false);

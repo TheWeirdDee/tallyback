@@ -54,6 +54,10 @@ export interface Devnet {
   manifest: DeploymentManifest;
   chainOf(chainId: number): DevChain;
   advanceTime(seconds: number): Promise<void>;
+  /** Takes an EVM snapshot on every chain (used to simulate reorgs in tests). */
+  snapshot(): Promise<Record<number, string>>;
+  /** Reverts every chain to a snapshot and mines a fresh block so new block hashes differ. */
+  revert(snap: Record<number, string>): Promise<void>;
   /** Mints test USDC and approves the escrow for an account on a payment chain. */
   fundPayer(chainId: number, who: Address, amountRaw: bigint): Promise<void>;
   stop(): Promise<void>;
@@ -321,6 +325,19 @@ export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
     async advanceTime(seconds) {
       for (const c of chains) {
         await rpc(c, "evm_increaseTime", [seconds]);
+        await rpc(c, "evm_mine", []);
+      }
+    },
+    async snapshot() {
+      const out: Record<number, string> = {};
+      for (const c of chains) out[c.chainId] = await rpc<string>(c, "evm_snapshot", []);
+      return out;
+    },
+    async revert(snap) {
+      for (const c of chains) {
+        const ok = await rpc<boolean>(c, "evm_revert", [snap[c.chainId]]);
+        if (!ok) throw new Error(`evm_revert failed on ${c.chainId}`);
+        await rpc(c, "evm_increaseTime", [3]);
         await rpc(c, "evm_mine", []);
       }
     },

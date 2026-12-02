@@ -808,6 +808,19 @@ export const invoiceCoordinatorAbi = [
   },
   {
     "type": "function",
+    "name": "lastCronAt",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "operator",
     "inputs": [],
     "outputs": [
@@ -2905,6 +2918,6 @@ export const payableAbi = [
 ] as const;
 
 export const abiBytecodeHashes = {
-  "InvoiceCoordinator": "4cd7a191e946f9dc841af7fdd6cb12105e49f11b5600dc50748a41ef51307669",
+  "InvoiceCoordinator": "abfd915a9527847b589da96f37f8064625472d17f16dc2c179a711843944bb93",
   "InvoiceEscrow": "29e94d18b2da9ad64ecfa8ae5e2a4f2cf46c6d544a97959dc7adf7a13a83383d"
 } as const;

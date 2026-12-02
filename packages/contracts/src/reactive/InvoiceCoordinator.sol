@@ -270,6 +270,8 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
     uint64 public intakeEpoch;
     bool public incidentFlagged;
     bool public cronEnabled;
+    /// @notice `block.timestamp` of the last cron wakeup processed. Health reads this to show liveness.
+    uint64 public lastCronAt;
     address public operator;
     /// @notice Callback gas limit by `OpKind` index. Affects delivery only, never the payload.
     uint64[7] public callbackGas;
@@ -500,6 +502,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
     function react(LogRecord calldata log_) external override onlySystem {
         if (log_.contractAddress == LEGACY_SYSTEM_ADDR) {
             if (log_.chainId == block.chainid && log_.topic0 == CRON_TOPIC) {
+                lastCronAt = uint64(block.timestamp);
                 _processDue(CRON_MAX_JOBS);
             }
             return;
