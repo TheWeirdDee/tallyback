@@ -972,6 +972,8 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         op.nextEligibleAt = next;
         _retryQueue.push(next, id);
 
+        // Effects before the interaction: mark requested, roll back to Queued if the request is refused.
+        op.state = InvoiceTypes.OpState.Requested;
         uint8 idx = op.chainIdx;
         try SYSTEM.requestCallbackV_1_0(
             ISystemContract.CallbackConfiguration_V_1_0({
@@ -981,9 +983,9 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
                 payload: _payload(id, op)
             })
         ) {
-            op.state = InvoiceTypes.OpState.Requested;
             emit OperationRequested(id, attempt, nowTs);
         } catch (bytes memory err) {
+            op.state = st;
             emit OperationRequestFailed(id, attempt, keccak256(err));
         }
     }
@@ -1001,10 +1003,10 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
     function _processDue(uint16 maxJobs) private {
         if (!registryFrozen) return;
         bool invoiceFirst = true;
-        uint16 jobs;
+        uint16 jobs = 0;
         // Stale entries (acknowledged, superseded or rescheduled) cost little and are not counted as
         // jobs, but total pops are bounded so a tick can never loop without limit.
-        uint16 pops;
+        uint16 pops = 0;
         uint16 maxPops = maxJobs * 4;
         while (jobs < maxJobs && pops < maxPops && gasleft() > GAS_RESERVE) {
             (bool did, bool real) = invoiceFirst ? _popInvoice() : _popRetry();
@@ -1025,7 +1027,8 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         if (_invoiceQueue.length() == 0) return (false, false);
         (uint64 key, bytes32 id) = _invoiceQueue.peek();
         if (key > block.timestamp) return (false, false);
-        _invoiceQueue.pop();
+        (uint64 poppedKey, bytes32 poppedId) = _invoiceQueue.pop();
+        assert(poppedKey == key && poppedId == id);
         Invoice storage inv = _invoices[id];
         InvoiceTypes.InvoicePhase p = inv.phase;
         if (_isLive(p)) {
@@ -1045,7 +1048,8 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         if (_retryQueue.length() == 0) return (false, false);
         (uint64 key, bytes32 id) = _retryQueue.peek();
         if (key > block.timestamp) return (false, false);
-        _retryQueue.pop();
+        (uint64 poppedKey, bytes32 poppedId) = _retryQueue.pop();
+        assert(poppedKey == key && poppedId == id);
         Op storage op = _ops[id];
         InvoiceTypes.OpState st = op.state;
         if (
