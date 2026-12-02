@@ -504,6 +504,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/deployment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deployed contract addresses, limits and verification status (from the deployment manifest) */
+        get: operations["get_public_deployment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/health": {
         parameters: {
             query?: never;
@@ -3879,6 +3896,114 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                            requestId: string;
+                            fieldErrors?: {
+                                [key: string]: string;
+                            };
+                            retryAfterSeconds?: number;
+                        };
+                    };
+                };
+            };
+            /** @description Rate limited; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_public_deployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @enum {string} */
+                            kind: "testnet" | "isolated-test";
+                            deploymentId: string;
+                            sourceCommit: string;
+                            /** Format: date-time */
+                            generatedAt: string;
+                            /** @constant */
+                            environment: "testnet";
+                            contracts: {
+                                role: string;
+                                chainId: number;
+                                network: string;
+                                address: string;
+                                deployTx: string;
+                                deployBlock: number;
+                                explorerAddressUrl: string;
+                                explorerTxUrl: string;
+                                verification: {
+                                    status: string;
+                                    verifier: string | null;
+                                    url: string | null;
+                                    /** Format: date-time */
+                                    checkedAt: string;
+                                    note: string | null;
+                                };
+                            }[];
+                            limits: {
+                                minDurationSeconds: number;
+                                maxDurationSeconds: number;
+                                maxActiveInvoices: number;
+                                maxRegistrationsPerDay: number;
+                                maxDepositsPerInvoicePerChain: number;
+                                maxLiabilityRawPerChain: string;
+                            };
+                            cron: {
+                                interval: string;
+                                topic0: string;
+                            };
+                            callbackProxies: {
+                                chainId: number;
+                                address: string;
+                            }[];
+                            tokens: {
+                                chainId: number;
+                                address: string;
+                                symbol: string;
+                                decimals: number;
+                            }[];
+                            compiler: {
+                                solc: string;
+                                evmVersion: string;
+                                optimizerRuns: number;
+                                viaIR: boolean;
+                            };
+                        };
+                        meta: {
+                            requestId: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
             };
             /** @description Invalid request */
             400: {

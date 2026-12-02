@@ -7875,6 +7875,346 @@
         }
       }
     },
+    "/api/v1/public/deployment": {
+      "get": {
+        "summary": "Deployed contract addresses, limits and verification status (from the deployment manifest)",
+        "tags": [
+          "Public"
+        ],
+        "operationId": "get_public_deployment",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "testnet",
+                            "isolated-test"
+                          ]
+                        },
+                        "deploymentId": {
+                          "type": "string"
+                        },
+                        "sourceCommit": {
+                          "type": "string"
+                        },
+                        "generatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        "environment": {
+                          "type": "string",
+                          "const": "testnet"
+                        },
+                        "contracts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string"
+                              },
+                              "chainId": {
+                                "type": "number"
+                              },
+                              "network": {
+                                "type": "string"
+                              },
+                              "address": {
+                                "type": "string",
+                                "pattern": "^0x[0-9a-fA-F]{40}$"
+                              },
+                              "deployTx": {
+                                "type": "string",
+                                "pattern": "^0x[0-9a-fA-F]{64}$"
+                              },
+                              "deployBlock": {
+                                "type": "number"
+                              },
+                              "explorerAddressUrl": {
+                                "type": "string"
+                              },
+                              "explorerTxUrl": {
+                                "type": "string"
+                              },
+                              "verification": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string"
+                                  },
+                                  "verifier": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "url": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "checkedAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "verifier",
+                                  "url",
+                                  "checkedAt",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "chainId",
+                              "network",
+                              "address",
+                              "deployTx",
+                              "deployBlock",
+                              "explorerAddressUrl",
+                              "explorerTxUrl",
+                              "verification"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "limits": {
+                          "type": "object",
+                          "properties": {
+                            "minDurationSeconds": {
+                              "type": "number"
+                            },
+                            "maxDurationSeconds": {
+                              "type": "number"
+                            },
+                            "maxActiveInvoices": {
+                              "type": "number"
+                            },
+                            "maxRegistrationsPerDay": {
+                              "type": "number"
+                            },
+                            "maxDepositsPerInvoicePerChain": {
+                              "type": "number"
+                            },
+                            "maxLiabilityRawPerChain": {
+                              "type": "string",
+                              "pattern": "^(0|[1-9]\\d{0,77})$"
+                            }
+                          },
+                          "required": [
+                            "minDurationSeconds",
+                            "maxDurationSeconds",
+                            "maxActiveInvoices",
+                            "maxRegistrationsPerDay",
+                            "maxDepositsPerInvoicePerChain",
+                            "maxLiabilityRawPerChain"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "cron": {
+                          "type": "object",
+                          "properties": {
+                            "interval": {
+                              "type": "string"
+                            },
+                            "topic0": {
+                              "type": "string",
+                              "pattern": "^0x[0-9a-fA-F]{64}$"
+                            }
+                          },
+                          "required": [
+                            "interval",
+                            "topic0"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "callbackProxies": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chainId": {
+                                "type": "number"
+                              },
+                              "address": {
+                                "type": "string",
+                                "pattern": "^0x[0-9a-fA-F]{40}$"
+                              }
+                            },
+                            "required": [
+                              "chainId",
+                              "address"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "tokens": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "chainId": {
+                                "type": "number"
+                              },
+                              "address": {
+                                "type": "string",
+                                "pattern": "^0x[0-9a-fA-F]{40}$"
+                              },
+                              "symbol": {
+                                "type": "string"
+                              },
+                              "decimals": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "chainId",
+                              "address",
+                              "symbol",
+                              "decimals"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "compiler": {
+                          "type": "object",
+                          "properties": {
+                            "solc": {
+                              "type": "string"
+                            },
+                            "evmVersion": {
+                              "type": "string"
+                            },
+                            "optimizerRuns": {
+                              "type": "number"
+                            },
+                            "viaIR": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "solc",
+                            "evmVersion",
+                            "optimizerRuns",
+                            "viaIR"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "deploymentId",
+                        "sourceCommit",
+                        "generatedAt",
+                        "environment",
+                        "contracts",
+                        "limits",
+                        "cron",
+                        "callbackProxies",
+                        "tokens",
+                        "compiler"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fieldErrors": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "retryAfterSeconds": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After"
+          }
+        }
+      }
+    },
     "/api/v1/public/health": {
       "get": {
         "summary": "Chain freshness, subscriptions, reserves, debt and known incidents",

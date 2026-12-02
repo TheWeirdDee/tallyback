@@ -1,4 +1,4 @@
-import { loadManifest } from "@tallyback/shared";
+import { loadManifest } from "@tallyback/shared/node";
 import { loadWorkerEnv } from "./config";
 import { createLogger } from "./log";
 import { startWorker } from "./worker";

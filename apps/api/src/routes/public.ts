@@ -478,6 +478,93 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
 
   defineRoute(app, ctx, {
     method: "GET",
+    path: "/public/deployment",
+    summary: "Deployed contract addresses, limits and verification status (from the deployment manifest)",
+    tags: ["Public"],
+    auth: "public",
+    response: z.object({
+      kind: z.enum(["testnet", "isolated-test"]),
+      deploymentId: z.string(),
+      sourceCommit: z.string(),
+      generatedAt: isoDate,
+      environment: z.literal("testnet"),
+      contracts: z.array(
+        z.object({
+          role: z.string(),
+          chainId: z.number(),
+          network: z.string(),
+          address: addressSchema,
+          deployTx: hash32,
+          deployBlock: z.number(),
+          explorerAddressUrl: z.string(),
+          explorerTxUrl: z.string(),
+          verification: z.object({ status: z.string(), verifier: z.string().nullable(), url: z.string().nullable(), checkedAt: isoDate, note: z.string().nullable() }),
+        }),
+      ),
+      limits: z.object({
+        minDurationSeconds: z.number(),
+        maxDurationSeconds: z.number(),
+        maxActiveInvoices: z.number(),
+        maxRegistrationsPerDay: z.number(),
+        maxDepositsPerInvoicePerChain: z.number(),
+        maxLiabilityRawPerChain: rawAmount,
+      }),
+      cron: z.object({ interval: z.string(), topic0: hash32 }),
+      callbackProxies: z.array(z.object({ chainId: z.number(), address: addressSchema })),
+      tokens: z.array(z.object({ chainId: z.number(), address: addressSchema, symbol: z.string(), decimals: z.number() })),
+      compiler: z.object({ solc: z.string(), evmVersion: z.string(), optimizerRuns: z.number(), viaIR: z.boolean() }),
+    }),
+    handler: async ({ app: c, req }) => {
+      await limit(c, req, "publicRead");
+      const m = c.manifest;
+      const rec = (role: string, chainId: number, network: string, k: typeof m.lasna.coordinator, explorer: string) => ({
+        role,
+        chainId,
+        network,
+        address: k.address.toLowerCase(),
+        deployTx: k.deployTx,
+        deployBlock: k.deployBlock,
+        explorerAddressUrl: `${explorer}/address/${k.address}`,
+        explorerTxUrl: `${explorer}/tx/${k.deployTx}`,
+        verification: k.verification,
+      });
+      return {
+        data: {
+          kind: m.kind,
+          deploymentId: m.deploymentId,
+          sourceCommit: m.sourceCommit,
+          generatedAt: m.generatedAt,
+          environment: m.environment,
+          contracts: [
+            rec("InvoiceCoordinator", 5318007, "Reactive Lasna", m.lasna.coordinator, m.lasna.explorer),
+            rec("InvoiceEscrow", m.base.chainId, m.base.name, m.base.escrow, m.base.explorer),
+            rec("InvoiceEscrow", m.unichain.chainId, m.unichain.name, m.unichain.escrow, m.unichain.explorer),
+          ],
+          limits: {
+            minDurationSeconds: m.lasna.limits.minDurationSeconds,
+            maxDurationSeconds: m.lasna.limits.maxDurationSeconds,
+            maxActiveInvoices: m.lasna.limits.maxActiveInvoices,
+            maxRegistrationsPerDay: m.lasna.limits.maxRegistrationsPerDay,
+            maxDepositsPerInvoicePerChain: m.base.limits.maxDepositsPerInvoice,
+            maxLiabilityRawPerChain: m.base.limits.maxLiabilityRaw,
+          },
+          cron: { interval: m.lasna.cron.interval, topic0: m.lasna.cron.topic0 },
+          callbackProxies: [
+            { chainId: m.base.chainId, address: m.base.callbackProxy.toLowerCase() },
+            { chainId: m.unichain.chainId, address: m.unichain.callbackProxy.toLowerCase() },
+          ],
+          tokens: [
+            { chainId: m.base.chainId, address: m.base.token.address.toLowerCase(), symbol: "USDC", decimals: 6 },
+            { chainId: m.unichain.chainId, address: m.unichain.token.address.toLowerCase(), symbol: "USDC", decimals: 6 },
+          ],
+          compiler: m.compiler,
+        },
+      };
+    },
+  });
+
+  defineRoute(app, ctx, {
+    method: "GET",
     path: "/public/health",
     summary: "Chain freshness, subscriptions, reserves, debt and known incidents",
     tags: ["Public"],

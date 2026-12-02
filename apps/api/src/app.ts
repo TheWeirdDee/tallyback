@@ -5,7 +5,8 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { checkpoints, createDb, type DbHandle } from "@tallyback/database";
-import { loadManifest, type DeploymentManifest } from "@tallyback/shared";
+import type { DeploymentManifest } from "@tallyback/shared";
+import { loadManifest } from "@tallyback/shared/node";
 import { AuthService } from "./auth/auth";
 import { type ApiEnv } from "./config";
 import type { AppContext } from "./context";
@@ -49,9 +50,8 @@ export async function buildApp(opts: BuildOptions): Promise<BuiltApp> {
     genReqId: () => randomUUID(),
     bodyLimit: 1_048_576,
     // Webhook event ids (deterministic, include two 32-byte hashes) are carried in a path parameter.
-    maxParamLength: 400,
+    routerOptions: { maxParamLength: 400 },
     requestTimeout: 30_000,
-    disableRequestLogging: false,
   }) as unknown as FastifyInstance;
 
   const auth = new AuthService(db.db, env, limiter, now);

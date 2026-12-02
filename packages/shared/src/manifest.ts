@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { readFileSync } from "node:fs";
 
 const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "address");
 const hex32 = z.string().regex(/^0x[0-9a-fA-F]{64}$/, "bytes32");
@@ -106,10 +105,6 @@ export type DeploymentManifest = z.infer<typeof manifestSchema>;
 
 export function parseManifest(json: unknown): DeploymentManifest {
   return manifestSchema.parse(json);
-}
-
-export function loadManifest(path: string): DeploymentManifest {
-  return parseManifest(JSON.parse(readFileSync(path, "utf8")));
 }
 
 /** Terms-hash registry inputs derived from a manifest. */

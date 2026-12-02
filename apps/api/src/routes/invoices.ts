@@ -23,6 +23,9 @@ import {
   registryOf,
 } from "@tallyback/shared";
 import { invoiceCoordinatorAbi } from "@tallyback/shared/abi";
+import { reduceInvoice, type ChainEvent } from "@tallyback/shared";
+import { chainEvents } from "@tallyback/database";
+import { explorerRef } from "../lib/invoice-view";
 import { encryptSecret, randomToken } from "@tallyback/shared/node";
 import type { FastifyInstance } from "fastify";
 import type { AppContext } from "../context";
@@ -475,6 +478,66 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
           transaction: { chainId: LASNA_ID, to: coordinatorAddress(c.manifest), data: cancelCalldata(row.onchainId as Hex), value: "0" as const },
           warning: "Cancel this unpaid invoice? A payment already accepted by Reactive will still settle.",
         },
+      };
+    },
+  });
+
+  defineRoute(app, ctx, {
+    method: "GET",
+    path: "/workspaces/{wid}/invoices/{id}/timeline",
+    summary: "Chain events for one invoice, with transaction links and finality",
+    tags: ["Invoices"],
+    auth: { workspace: "read" },
+    params: wid.extend({ id: z.string().min(1).max(80) }),
+    response: z.array(
+      z.object({
+        at: isoDate,
+        kind: z.string(),
+        label: z.string(),
+        chainId: z.number(),
+        txHash: hash32,
+        blockNumber: z.string(),
+        logIndex: z.number(),
+        finality: z.enum(["included", "safe", "finalized"]),
+        explorerUrl: z.string(),
+        refId: hash32.optional(),
+      }),
+    ),
+    handler: async ({ app: c, workspaceId, params }) => {
+      const row = await getInvoiceRow(c.db.db, workspaceId!, params.id);
+      if (!row) throw notFound();
+      if (!row.onchainId) return { data: [] };
+      const rows = await c.db.db
+        .select()
+        .from(chainEvents)
+        .where(and(eq(chainEvents.invoiceOnchainId, row.onchainId), eq(chainEvents.canonical, true)));
+      const events: ChainEvent[] = rows.map((r) => ({
+        chainId: Number(r.chainId),
+        blockNumber: r.blockNumber,
+        blockTimestamp: r.blockTimestamp,
+        blockHash: r.blockHash as Hex,
+        txHash: r.txHash as Hex,
+        logIndex: Number(r.logIndex),
+        contract: r.contract as Address,
+        stream: r.stream as "coordinator" | "escrow",
+        name: r.kind,
+        args: r.decoded as Record<string, string | number | boolean>,
+        finality: r.finality as "included" | "safe" | "finalized",
+      }));
+      const p = reduceInvoice(row.onchainId as Hex, events);
+      return {
+        data: p.timeline.map((t) => ({
+          at: t.at.toISOString(),
+          kind: t.kind,
+          label: t.label,
+          chainId: t.chainId,
+          txHash: t.txHash,
+          blockNumber: t.blockNumber.toString(),
+          logIndex: t.logIndex,
+          finality: t.finality,
+          explorerUrl: explorerRef(t.chainId, t.txHash),
+          refId: t.refId,
+        })),
       };
     },
   });

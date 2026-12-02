@@ -11,6 +11,7 @@ import { LASNA_ID, PAYMENT_CHAINS, type DeploymentManifest } from "@tallyback/sh
 import { decodeCoordinatorLog, decodeEscrowLog } from "@tallyback/shared/events";
 import type { UrlPolicy } from "@tallyback/shared/node";
 import { dispatchDue } from "./webhooks/dispatcher";
+import { pruneExpired } from "./retention";
 import { sampleChain, recordHealth } from "./health";
 import type { Logger } from "./log";
 import { drainDirty, type ProjectorDeps } from "./projector";
@@ -232,6 +233,7 @@ export async function startWorker(opts: WorkerOptions): Promise<RunningWorker> {
 
   const healthEvery = opts.healthEveryMs ?? 15_000;
   let lastHealth = 0;
+  let lastPrune = 0;
   async function loop(): Promise<void> {
     while (!stopped) {
       try {
@@ -241,6 +243,11 @@ export async function startWorker(opts: WorkerOptions): Promise<RunningWorker> {
           for (const id of [LASNA_ID, ...PAYMENT_CHAINS.map((c) => c.id)]) {
             await recordHealth(db, await sampleChain(clients.get(id)!, id, manifest), log);
           }
+        }
+        if (Date.now() - lastPrune >= 3_600_000) {
+          lastPrune = Date.now();
+          const pruned = await pruneExpired(db, new Date());
+          if (Object.values(pruned).some((n) => n > 0)) log.info({ pruned }, "retention pruned expired data");
         }
       } catch (e) {
         log.error({ err: e instanceof Error ? e.message : String(e) }, "worker cycle failed");
