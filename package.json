@@ -2,6 +2,7 @@
   "name": "tallyback",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "license": "MIT",
   "description": "Multichain USDC invoicing with automatic duplicate-payment refunds, coordinated by Reactive Omni.",
   "packageManager": "pnpm@10.28.0",
@@ -27,12 +28,14 @@
     "smoke:live": "tsx scripts/smoke-live.ts",
     "evidence:verify": "tsx scripts/evidence-verify.ts",
     "db:migrate": "pnpm --filter @tallyback/database run migrate",
-    "db:generate": "pnpm --filter @tallyback/database run generate"
+    "db:generate": "pnpm --filter @tallyback/database run generate",
+    "sdk:generate": "tsx scripts/export-openapi.ts && pnpm --filter @tallyback/sdk run generate"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
     "@types/node": "22.20.7",
     "eslint": "9.39.5",
+    "fastify": "5.12.8",
     "prettier": "3.10.1",
     "tsx": "4.23.15",
     "typescript": "5.9.3",

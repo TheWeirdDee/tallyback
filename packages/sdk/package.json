@@ -8,13 +8,16 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "generate": "openapi-typescript ../../docs/openapi.json -o src/generated/schema.d.ts"
   },
   "dependencies": {
-    "@tallyback/shared": "workspace:*"
+    "@tallyback/shared": "workspace:*",
+    "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
-    "vitest": "3.2.7"
+    "vitest": "3.2.7",
+    "openapi-typescript": "7.13.0"
   }
 }
