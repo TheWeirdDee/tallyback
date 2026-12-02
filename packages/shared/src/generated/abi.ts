@@ -2918,6 +2918,6 @@ export const payableAbi = [
 ] as const;
 
 export const abiBytecodeHashes = {
-  "InvoiceCoordinator": "abfd915a9527847b589da96f37f8064625472d17f16dc2c179a711843944bb93",
+  "InvoiceCoordinator": "e79f988b66bfe6e7a6c4c34671df72ef74bded874da2791ac8838d954773519b",
   "InvoiceEscrow": "29e94d18b2da9ad64ecfa8ae5e2a4f2cf46c6d544a97959dc7adf7a13a83383d"
 } as const;

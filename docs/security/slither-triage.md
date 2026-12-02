@@ -26,3 +26,16 @@ against the code. None is suppressed in source. This is a review aid, not an aud
 - A new Medium finding must be added to this table with a reason before it can be accepted.
 - Test evidence for the properties the findings touch: `test/unit/Security.t.sol`, `test/invariant/Invariants.t.sol`
   (no double payout, escrow balance covers liabilities, one winner) and `test/fuzz/Fuzz.t.sol`.
+
+## `forge build` lint warnings
+
+Foundry's built-in linter reports 69 notes and warnings across `src/` and `test/`. The `src/` ones fall into the
+same groups as above (`block-timestamp`, `reentrancy-events`, `calls-loop`, `reentrancy-no-eth`) and are
+accepted for the same reasons. The remainder:
+
+| Lint                                | Verdict                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unsafe-typecast` (15)              | Each downcast is either `uint64(block.timestamp)` (safe for the lifetime of the universe), a value range-checked a few lines earlier (`at <= type(uint64).max`, `amount <= MAX_DEPOSIT_AMOUNT`, `recipientRaw <= type(uint160).max`) or a bounded enum. One comparison, the operation kind in an acknowledgement, used to truncate an unchecked log topic to `uint8`; it now compares the full 256-bit value. |
+| `non-reentrant-not-first` (3)       | Access-control modifiers (`onlyOperator`, `onlyServiceProvider`, `onlyCallbackSender`) run before `nonReentrant` on purpose: unauthorised callers revert cheaply without touching the lock.                                                                                                                                                                                                                   |
+| `require-revert-in-loop` (3)        | Loop bodies revert on a malformed registry entry at configuration time, where reverting the whole transaction is the intended behaviour.                                                                                                                                                                                                                                                                      |
+| `missing-events-access-control` (2) | `_invoices` and `_deposits` are written together with `InvoiceRegistered` / `DepositDecided` events emitted by the same functions.                                                                                                                                                                                                                                                                            |

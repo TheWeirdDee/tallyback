@@ -208,9 +208,17 @@ test("keyboard: skip link, visible focus and dialog containment", async ({ page 
   await expect(trigger).toBeFocused();
 });
 
-test("proof pages show stored runs with their real receipts and label harness runs honestly", async ({ page, request }) => {
-  const list = (await (await request.get("http://127.0.0.1:4000/api/v1/public/proof")).json()) as { data: { runId: string; scenario: string; conditions: { kind?: string } }[] };
-  test.skip(list.data.length === 0, "No stored runs. Run `pnpm smoke:local` before starting the stack to exercise this page.");
+test("proof pages show stored runs with their real receipts and label harness runs honestly", async ({
+  page,
+  request,
+}) => {
+  const list = (await (await request.get("http://127.0.0.1:4000/api/v1/public/proof")).json()) as {
+    data: { runId: string; scenario: string; conditions: { kind?: string } }[];
+  };
+  test.skip(
+    list.data.length === 0,
+    "No stored runs. Run `pnpm smoke:local` before starting the stack to exercise this page.",
+  );
   await page.goto("/proof");
   await expect(page.getByRole("heading", { name: "Recorded runs" })).toBeVisible();
   await expect(page.getByText("Isolated test, not live").first()).toBeVisible();
@@ -218,9 +226,18 @@ test("proof pages show stored runs with their real receipts and label harness ru
   const run = list.data.find((r) => r.scenario === "competing-deposits") ?? list.data[0]!;
   await page.goto(`/proof/${run.runId}`);
   await expect(page.getByRole("heading", { name: run.scenario })).toBeVisible();
-  await expect(page.getByText("This run used a local test harness. It is not evidence about the public networks.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "This run used a local test harness. It is not evidence about the public networks.",
+    ),
+  ).toBeVisible();
   await expect(page.getByRole("table", { name: /Transaction trace/ })).toBeVisible();
-  expect(await page.getByRole("table", { name: /Transaction trace/ }).getByRole("row").count()).toBeGreaterThan(4);
+  expect(
+    await page
+      .getByRole("table", { name: /Transaction trace/ })
+      .getByRole("row")
+      .count(),
+  ).toBeGreaterThan(4);
   await noHorizontalScroll(page);
   await accessible(page);
   // An unknown run is a 404 that reveals nothing.

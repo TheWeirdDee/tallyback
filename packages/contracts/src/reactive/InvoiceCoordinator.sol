@@ -727,7 +727,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
             abi.decode(log_.data, (bytes32, bytes32, uint256, uint256, uint256));
 
         if (
-            op.chainIdx != idx || uint8(op.kind) != uint8(log_.topic3) || op.subjectId != subjectId
+            op.chainIdx != idx || uint256(uint8(op.kind)) != log_.topic3 || op.subjectId != subjectId
                 || (result != InvoiceTypes.RESULT_APPLIED && result != InvoiceTypes.RESULT_STALE_IGNORED)
                 || recipientRaw > type(uint160).max || keccak256(_payload(opId, op)) != payloadHash
                 || bytes32(log_.topic2) != _invoiceOf(op)
