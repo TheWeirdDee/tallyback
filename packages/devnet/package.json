@@ -1,0 +1,14 @@
+{
+  "name": "@tallyback/devnet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated local development and test harness. NOT Reactive: it simulates the observer and callback delivery on Anvil chains.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "vitest run" },
+  "dependencies": {
+    "@tallyback/shared": "workspace:*",
+    "viem": "2.58.8"
+  },
+  "devDependencies": { "@types/node": "22.20.7", "vitest": "3.2.7" }
+}

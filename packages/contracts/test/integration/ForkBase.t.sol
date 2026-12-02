@@ -55,7 +55,9 @@ abstract contract ForkEscrowBase is Test {
     function _openInvoice(bytes32 id, uint256 due) internal returns (bytes32 th) {
         th = keccak256(abi.encode("terms", id));
         uint64 expiresAt = uint64(block.timestamp + 1 days);
-        assertTrue(_viaProxy(Payloads.prepare(keccak256("prep"), id, th, 1, due, expiresAt, merchantRecipient)));
+        assertTrue(
+            _viaProxy(Payloads.prepare(keccak256("prep"), id, th, 1, due, expiresAt, merchantRecipient))
+        );
         assertTrue(_viaProxy(Payloads.open(keccak256("open"), id, th, 2)));
     }
 
@@ -101,7 +103,13 @@ abstract contract ForkEscrowBase is Test {
     function test_callbackOnlyThroughRealProxy() public {
         bytes32 id = keccak256("inv-3");
         bytes memory p = Payloads.prepare(
-            keccak256("prep"), id, keccak256("t"), 1, 5 * USDC_UNIT, uint64(block.timestamp + 1 days), merchantRecipient
+            keccak256("prep"),
+            id,
+            keccak256("t"),
+            1,
+            5 * USDC_UNIT,
+            uint64(block.timestamp + 1 days),
+            merchantRecipient
         );
         // Called by anyone other than the real proxy, even naming the right coordinator: rejected.
         bytes memory injected = abi.encodePacked(bytes4(p), abi.encode(coordinatorAddr), _tail(p));

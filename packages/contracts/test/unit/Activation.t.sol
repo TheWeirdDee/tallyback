@@ -40,6 +40,17 @@ contract ActivationTest is Harness {
         vm.stopPrank();
     }
 
+    /// @dev The same deployer and nonce on two chains yields the same escrow address; an escrow is
+    ///      identified by (chainId, address), so equal addresses are valid.
+    function test_registryAllowsIdenticalEscrowAddressesOnDifferentChains() public {
+        InvoiceCoordinator c = new InvoiceCoordinator(
+            owner, operator, InvoiceCoordinator.Params(BASE_ID, UNI_ID, 600, 30 days, 100, 10, CRON100)
+        );
+        vm.prank(owner);
+        c.configureRegistry(address(escB), address(escB), address(tokB), address(tokU));
+        assertEq(c.chainConfig(0).escrow, c.chainConfig(1).escrow);
+    }
+
     function test_registryOnlyOwner() public {
         vm.prank(alice);
         vm.expectRevert();

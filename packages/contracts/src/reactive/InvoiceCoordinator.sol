@@ -332,7 +332,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         if (registryConfigured) revert RegistryAlreadyConfigured();
         if (
             baseEscrow == address(0) || uniEscrow == address(0) || baseToken == address(0)
-                || uniToken == address(0) || baseEscrow == uniEscrow
+                || uniToken == address(0)
         ) revert BadArguments();
         _chains[InvoiceTypes.CHAIN_BASE] = ChainCfg(BASE_CHAIN_ID, baseEscrow, baseToken);
         _chains[InvoiceTypes.CHAIN_UNICHAIN] = ChainCfg(UNICHAIN_CHAIN_ID, uniEscrow, uniToken);

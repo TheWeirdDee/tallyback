@@ -91,7 +91,9 @@ contract ForkLasnaTest is Test {
         IReactive.LogRecord memory ack;
         ack.chainId = 84_532;
         ack.contractAddress = escrowBase;
-        ack.topic0 = uint256(keccak256("OperationApplied(bytes32,bytes32,uint8,bytes32,bytes32,uint8,uint256,address)"));
+        ack.topic0 = uint256(
+            keccak256("OperationApplied(bytes32,bytes32,uint8,bytes32,bytes32,uint8,uint256,address)")
+        );
         ack.topic1 = uint256(prepOp);
         ack.topic2 = uint256(id);
         ack.topic3 = uint256(InvoiceTypes.OpKind.Prepare);
