@@ -25,6 +25,22 @@ afterAll(async () => {
   await dn?.stop();
 });
 
+describe("keystores", () => {
+  it("round-trips an encrypted key, rejects a wrong password and refuses to overwrite", async () => {
+    const { mkdtempSync, readFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { readKeystore, writeKeystore } = await import("../../../scripts/lib/keystore");
+    const dir = mkdtempSync(join(tmpdir(), "tb-ks-"));
+    const path = join(dir, "w");
+    const address = writeKeystore(path, "correct horse", 1024);
+    expect(readKeystore(path, "correct horse").address).toBe(address);
+    expect(() => readKeystore(path, "wrong")).toThrow(/wrong keystore password/);
+    expect(() => writeKeystore(path, "x", 1024)).toThrow();
+    expect(readFileSync(path, "utf8")).not.toMatch(/0x[0-9a-f]{64}/i);
+  });
+});
+
 describe("deployed code matches this repository", () => {
   it("equals the compiler output with immutables masked, and a changed byte is detected", async () => {
     const out = new URL("../../contracts/out", import.meta.url).pathname;
@@ -103,6 +119,39 @@ describe("scenario library on the isolated harness", () => {
       (await verifyRun(wrongField, clients, { allowIsolated: true })).problems.join(" "),
     ).toMatch(/field amount/);
   }, 120_000);
+
+  it("merchant mode returns the received USDC and still checks balances relative to the start", async () => {
+    const rig = devRig(dn, tx);
+    rig.recipientMode = "merchant";
+    const bal = async (id: number) =>
+      dn.chainOf(id).pub.readContract({
+        address:
+          id === BASE_SEPOLIA_ID
+            ? (dn.manifest.base.token.address as `0x${string}`)
+            : (dn.manifest.unichain.token.address as `0x${string}`),
+        abi: [
+          {
+            type: "function",
+            name: "balanceOf",
+            stateMutability: "view",
+            inputs: [{ type: "address" }],
+            outputs: [{ type: "uint256" }],
+          },
+        ] as const,
+        functionName: "balanceOf",
+        args: [dn.accounts.merchant.address],
+      });
+    for (const name of ["normal-base", "competing-deposits", "callback-recovery"] as const) {
+      const b0 = [await bal(BASE_SEPOLIA_ID), await bal(UNICHAIN_SEPOLIA_ID)];
+      const run = await runScenario(rig, name);
+      expect(run.failures, JSON.stringify(run.failures)).toEqual([]);
+      expect(run.status).toBe("passed");
+      expect(run.notes, "notes").toBeNull();
+      expect(run.steps.some((s) => s.role === "funding")).toBe(true);
+      // After the run the merchant wallet is back where it started.
+      expect([await bal(BASE_SEPOLIA_ID), await bal(UNICHAIN_SEPOLIA_ID)]).toEqual(b0);
+    }
+  }, 180_000);
 
   it("competing-deposits records a genuine race with two deposits and one winner", async () => {
     const run = await runScenario(devRig(dn, tx), "competing-deposits");

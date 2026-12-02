@@ -140,3 +140,16 @@ jobs:
           name: playwright-results
           path: apps/web/test-results
           retention-days: 7
+
+  docker:
+    name: Container images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build api, worker and web images (not pushed)
+        run: |
+          docker build --target api -t tallyback-api .
+          docker build --target worker -t tallyback-worker .
+          docker build --target web -t tallyback-web .

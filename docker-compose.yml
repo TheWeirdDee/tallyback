@@ -1,0 +1,54 @@
+# Self-hosting sketch for the services around a deployment on the public testnets. It starts PostgreSQL, runs
+# migrations once, then the API, worker and web app. Provide .env (see .env.example) and deployments/testnet.json
+# (created by `pnpm contracts:deploy`). This compose file is not used by tests.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: tallyback
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: tallyback
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tallyback"]
+      interval: 5s
+      retries: 10
+
+  migrate:
+    build: { context: ., target: api }
+    command: ["pnpm", "--filter", "@tallyback/database", "run", "migrate"]
+    environment:
+      DATABASE_URL: postgres://tallyback:${POSTGRES_PASSWORD}@db:5432/tallyback
+    depends_on: { db: { condition: service_healthy } }
+
+  api:
+    build: { context: ., target: api }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://tallyback:${POSTGRES_PASSWORD}@db:5432/tallyback
+      DEPLOYMENT_MANIFEST: /app/deployments/testnet.json
+    volumes: ["./deployments:/app/deployments:ro", "./evidence:/app/evidence:ro"]
+    ports: ["4000:4000"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  worker:
+    build: { context: ., target: worker }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://tallyback:${POSTGRES_PASSWORD}@db:5432/tallyback
+      DEPLOYMENT_MANIFEST: /app/deployments/testnet.json
+    volumes: ["./deployments:/app/deployments:ro"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        API_ORIGIN: http://api:4000
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+volumes:
+  pgdata:

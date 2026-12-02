@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+**/.next
+**/dist
+.git
+.env
+.secrets
+.dev*
+packages/contracts/lib
+packages/contracts/out
+packages/contracts/cache
+test-results
+playwright-report

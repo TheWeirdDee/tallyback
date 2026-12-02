@@ -1,3 +1,4 @@
+import { assertManifestAllowed } from "@tallyback/shared";
 import { loadManifest } from "@tallyback/shared/node";
 import { loadWorkerEnv } from "./config";
 import { createLogger } from "./log";
@@ -6,6 +7,7 @@ import { startWorker } from "./worker";
 const env = loadWorkerEnv();
 const log = createLogger(env.LOG_LEVEL);
 const manifest = loadManifest(env.DEPLOYMENT_MANIFEST);
+assertManifestAllowed(env.NODE_ENV, manifest);
 
 log.info({ deploymentId: manifest.deploymentId, kind: manifest.kind }, "starting worker");
 const worker = await startWorker({

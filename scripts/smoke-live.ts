@@ -13,7 +13,7 @@ import { resolve } from "node:path";
 import { formatEther } from "viem";
 import { LASNA_ID, PAYMENT_CHAINS } from "@tallyback/shared";
 import { loadManifest } from "@tallyback/shared/node";
-import { opt, loadDotEnv, requireEnv } from "./lib/env";
+import { flag, opt, loadDotEnv, requireEnv } from "./lib/env";
 import { readKeystore } from "./lib/keystore";
 import { liveChains } from "./lib/live";
 import { liveRig } from "./lib/rigs";
@@ -56,6 +56,13 @@ if ((await native(chains.lasna, merchant)) < 10n ** 17n)
   problems.push(
     `merchant needs lREACT on Reactive Lasna (has ${formatEther(await native(chains.lasna, merchant))})`,
   );
+for (const [label, c] of [
+  ["Base Sepolia", chains.base],
+  ["Unichain Sepolia", chains.unichain],
+] as const) {
+  if ((await native(c, merchant)) < 10n ** 14n)
+    problems.push(`merchant needs a little ETH on ${label} to return test USDC after each run`);
+}
 for (const [name, w] of [
   ["payerA", payerA],
   ["payerB", payerB],
@@ -108,6 +115,8 @@ const rig = liveRig({
   caller: merchant,
   log: (m) => console.log(`  ${m}`),
 });
+// Long campaigns pay the merchant wallet and return the USDC afterwards; --fresh-recipients uses a new address per run.
+rig.recipientMode = flag("fresh-recipients") ? "fresh" : "merchant";
 let failed = 0;
 for (let r = 1; r <= rounds; r++) {
   for (const name of wanted) {

@@ -19,6 +19,7 @@ import {
   decodeEventLog,
   encodePacked,
   keccak256,
+  parseAbi,
   toHex,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
@@ -62,6 +63,12 @@ export interface Rig {
   payerB: Account;
   /** Anyone-can-call account for permissionless actions (retry, expire). */
   caller: Account;
+  /**
+   * `fresh` (default): every run pays a new, never-used receiving address, so balances start at zero.
+   * `merchant`: runs pay the merchant wallet and return what it received to payer A afterwards, so a long
+   * campaign does not consume the payers' test USDC. Balance checks are relative to the start of the run.
+   */
+  recipientMode?: "fresh" | "merchant";
   /** Shortest invoice duration the deployed coordinator accepts. */
   minDurationSeconds: number;
   /** Harness only: move every chain's clock forward. Live runs wait in real time instead. */
@@ -723,7 +730,8 @@ const recovery: Scenario = async (ctx) => {
   });
   ctx.marks.requestObserved = performance.now();
   const held = await usdcBalance(ctx.rig, base, ctx.recipients[base]!);
-  if (held !== 0n) throw new Error("funds moved while delivery was held");
+  if (held !== ctx.watch.before[key(base, ctx.recipients[base]!)]!)
+    throw new Error("funds moved while delivery was held");
   ctx.conditions.fundsHeldInEscrowWhileDeliveryFailed = true;
   // The decision is recorded and cannot change; the same recorded action is requested again.
   await ctx.rig.advanceTime(120);
@@ -745,9 +753,10 @@ const recovery: Scenario = async (ctx) => {
   await awaitApplied(ctx, base, d.releaseOpId);
   await awaitAck(ctx, d.releaseOpId);
   const after = await usdcBalance(ctx.rig, base, ctx.recipients[base]!);
-  if (after !== amount)
+  const received = after - ctx.watch.before[key(base, ctx.recipients[base]!)]!;
+  if (received !== amount)
     throw new Error(
-      `merchant received ${after}, expected exactly ${amount}: a repeated request must never pay twice`,
+      `merchant received ${received}, expected exactly ${amount}: a repeated request must never pay twice`,
     );
   ctx.conditions.sameDecisionDeliveredOnce = true;
   expect(ctx, "merchant", base, ctx.recipients[base]!, amount);
@@ -968,10 +977,13 @@ const delta = (a?: number, b?: number): number | null =>
 
 export async function runScenario(rig: Rig, name: ScenarioName): Promise<EvidenceRun> {
   const startedAt = new Date();
-  const recipients: Record<number, Address> = {
-    [base]: privateKeyToAccount(generatePrivateKey()).address,
-    [uni]: privateKeyToAccount(generatePrivateKey()).address,
-  };
+  const useMerchant = rig.recipientMode === "merchant";
+  const recipients: Record<number, Address> = useMerchant
+    ? { [base]: rig.merchant.address, [uni]: rig.merchant.address }
+    : {
+        [base]: privateKeyToAccount(generatePrivateKey()).address,
+        [uni]: privateKeyToAccount(generatePrivateKey()).address,
+      };
   const startBlocks: Record<number, bigint> = {};
   for (const id of [LASNA_ID, base, uni])
     startBlocks[id] = await rig.clients[id]!.pub.getBlockNumber();
@@ -979,7 +991,9 @@ export async function runScenario(rig: Rig, name: ScenarioName): Promise<Evidenc
     rig,
     conditions: {
       network: rig.kind === "live-testnet" ? "public testnets" : "isolated local harness",
-      merchantReceivingWallets: "fresh addresses used only for this run",
+      merchantReceivingWallets: useMerchant
+        ? "the dedicated merchant wallet; received test USDC is returned to payer A after the balance check"
+        : "fresh addresses used only for this run",
       payerWallets: "dedicated test wallets",
     },
     marks: {},
@@ -1043,7 +1057,7 @@ export async function runScenario(rig: Rig, name: ScenarioName): Promise<Evidenc
     }
     for (const c of PAYMENT_CHAINS) {
       const rcv = key(c.id, recipients[c.id]!);
-      if (!(rcv in ctx.expectedMerchant) && after[rcv] !== 0n) {
+      if (!(rcv in ctx.expectedMerchant) && after[rcv] !== ctx.watch.before[rcv]) {
         status = "failed";
         ctx.failures.push({
           step: "balance check",
@@ -1065,6 +1079,34 @@ export async function runScenario(rig: Rig, name: ScenarioName): Promise<Evidenc
         step: "balance check",
         reason: `payers lost ${totalLoss} base units in total but the merchant received ${paidOut}`,
       });
+    }
+  }
+
+  // Merchant mode: hand the received test USDC back so the next run starts with the same payer funds.
+  if (useMerchant && status === "passed") {
+    for (const c of PAYMENT_CHAINS) {
+      const k = key(c.id, rig.merchant.address);
+      const gained = after[k]! - ctx.watch.before[k]!;
+      if (gained <= 0n) continue;
+      try {
+        await write(
+          ctx,
+          c.id,
+          rig.merchant,
+          {
+            address: tokenOf(c.id),
+            abi: parseAbi(["function transfer(address to, uint256 amount) returns (bool)"]),
+            functionName: "transfer",
+            args: [rig.payerA.address, gained],
+          },
+          `Merchant returns ${gained} base units of test USDC to payer A for the next run`,
+          "funding",
+        );
+      } catch (e) {
+        ctx.notes.push(
+          `Returning test USDC on ${chainLabel(c.id)} failed: ${e instanceof Error ? e.message.split("\n")[0] : "error"}.`,
+        );
+      }
     }
   }
 

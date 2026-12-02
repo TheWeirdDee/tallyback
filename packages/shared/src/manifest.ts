@@ -116,3 +116,15 @@ export function registryOf(m: DeploymentManifest) {
     unichainToken: m.unichain.token.address as `0x${string}`,
   };
 }
+
+/**
+ * A production process serves only a deployment on the public testnets. A manifest produced by the local
+ * harness (`isolated-test`) would present simulated contracts as if they were live, so it is refused there.
+ */
+export function assertManifestAllowed(nodeEnv: string, manifest: DeploymentManifest): void {
+  if (nodeEnv === "production" && manifest.kind !== "testnet") {
+    throw new Error(
+      `Refusing to run in production with a ${manifest.kind} manifest. Deploy to the public testnets first.`,
+    );
+  }
+}

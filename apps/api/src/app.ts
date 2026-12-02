@@ -5,7 +5,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { checkpoints, createDb, type DbHandle } from "@tallyback/database";
-import type { DeploymentManifest } from "@tallyback/shared";
+import { assertManifestAllowed, type DeploymentManifest } from "@tallyback/shared";
 import { loadManifest } from "@tallyback/shared/node";
 import { AuthService } from "./auth/auth";
 import { type ApiEnv } from "./config";
@@ -39,6 +39,7 @@ export interface BuildOptions {
 export async function buildApp(opts: BuildOptions): Promise<BuiltApp> {
   const { env } = opts;
   const manifest = opts.manifest ?? loadManifest(env.DEPLOYMENT_MANIFEST);
+  assertManifestAllowed(env.NODE_ENV, manifest);
   const ownedDb = !opts.db;
   const db = opts.db ?? createDb(env.DATABASE_URL, { max: 10 });
   const limiter = opts.limiter ?? createRateLimiter(env.REDIS_URL);
