@@ -26,6 +26,7 @@
     "contracts:deploy": "tsx scripts/deploy.ts",
     "contracts:verify": "tsx scripts/verify-deployment.ts",
     "smoke:live": "tsx scripts/smoke-live.ts",
+    "smoke:local": "tsx scripts/smoke-local.ts",
     "evidence:verify": "tsx scripts/evidence-verify.ts",
     "db:migrate": "pnpm --filter @tallyback/database run migrate",
     "db:generate": "pnpm --filter @tallyback/database run generate",
