@@ -15,6 +15,8 @@ contract MockSystem {
     ISystemContract.CallbackConfiguration_V_1_0[] internal _callbacks;
     Sub[] internal _subs;
     bool public rejectRequests;
+    /// @dev Lean mode only emits the request event (like the real system); used for gas measurement.
+    bool public lean;
     uint256 public debtOf;
 
     event CallbackRequest(
@@ -27,6 +29,10 @@ contract MockSystem {
 
     function setReject(bool r) external {
         rejectRequests = r;
+    }
+
+    function setLean(bool l) external {
+        lean = l;
     }
 
     function setDebt(uint256 d) external {
@@ -45,7 +51,7 @@ contract MockSystem {
 
     function requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0 memory c) external {
         require(!rejectRequests, "request rejected");
-        _callbacks.push(c);
+        if (!lean) _callbacks.push(c);
         emit CallbackRequest(c.chainId, msg.sender, c.recipient, 0, abi.encode(c));
     }
 

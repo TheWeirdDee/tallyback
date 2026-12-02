@@ -105,6 +105,12 @@ abstract contract Harness is Test {
         vm.recordLogs();
     }
 
+    /// @dev Always read time through the cheatcode: with via_ir the compiler may otherwise reuse
+    ///      a cached `block.timestamp` across a `vm.warp` inside one function.
+    function _now() internal view returns (uint256) {
+        return vm.getBlockTimestamp();
+    }
+
     /*//////////////////////////////////////////////////////////////
                               BUILDERS
     //////////////////////////////////////////////////////////////*/
@@ -118,7 +124,7 @@ abstract contract Harness is Test {
             merchant: merchant,
             salt: salt,
             amount: amount,
-            expiresAt: uint64(block.timestamp) + expiresIn,
+            expiresAt: uint64(_now()) + expiresIn,
             chainMask: mask,
             baseRecipient: mask & 1 != 0 ? recipB : address(0),
             unichainRecipient: mask & 2 != 0 ? recipU : address(0),

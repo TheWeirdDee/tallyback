@@ -136,7 +136,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
     /// @dev Jobs executed on a cron tick, upper bound for the public `processDue`, and gas headroom.
     uint16 public constant CRON_MAX_JOBS = 4;
     uint16 public constant PROCESS_DUE_CAP = 8;
-    uint256 public constant GAS_RESERVE = 200_000;
+    uint256 public constant GAS_RESERVE = 350_000;
     /// @dev Operations dispatched synchronously after a decision (financial operations first).
     uint8 public constant IMMEDIATE_DISPATCH = 2;
     uint256 internal constant IMMEDIATE_GAS_FLOOR = 250_000;
@@ -177,6 +177,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         uint8 prepareAckMask;
         uint8 openAckMask;
         uint8 acceptedChainIdx;
+        bool closeStarted;
         uint64 registeredAt;
         bytes32 winnerDepositId;
     }
@@ -188,23 +189,24 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         InvoiceTypes.Decision decision;
         InvoiceTypes.Reason reason;
         uint64 depositedAt;
-        uint256 amount;
-        bytes32 dataHash;
+        // Amounts are bounded by MAX_DEPOSIT_AMOUNT (1e11) so they fit in 64 bits. The data hash is
+        // truncated to 128 bits: it only detects conflicting duplicate reports of the same deposit.
+        uint64 amount;
+        uint128 dataHash;
     }
 
+    /// @dev Two storage slots. Versions are derived from the kind (see `_versionOf`).
     struct Op {
         bytes32 subjectId;
-        uint128 amount;
-        uint64 lastManualAt;
-        uint8 manualAttempts;
+        uint64 amount;
+        uint64 nextEligibleAt;
+        uint64 lastRequestedAt;
         InvoiceTypes.OpKind kind;
         uint8 chainIdx;
         InvoiceTypes.OpState state;
         uint8 aux;
         uint8 attempts;
-        uint64 version;
-        uint64 nextEligibleAt;
-        uint64 lastRequestedAt;
+        uint8 manualAttempts;
     }
 
     struct InvoiceView {
@@ -260,7 +262,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
     mapping(address => mapping(uint64 => uint8)) private _registrationsPerDay;
     mapping(bytes32 => mapping(address => uint64)) private _lastManualBy;
 
-    WorkQueue.Heap private _expiryQueue;
+    WorkQueue.Heap private _invoiceQueue;
     WorkQueue.Heap private _retryQueue;
 
     uint32 public activeInvoices;
@@ -446,7 +448,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         inv.version = InvoiceTypes.VERSION_PREPARE;
         inv.registeredAt = uint64(block.timestamp);
         activeInvoices += 1;
-        _expiryQueue.push(t.expiresAt, id);
+        _invoiceQueue.push(t.expiresAt, id);
 
         emit InvoiceRegistered(id, t.merchant, th, t.amount, t.expiresAt, t.chainMask);
         emit InvoicePhaseChanged(id, uint8(InvoiceTypes.InvoicePhase.Preparing), InvoiceTypes.VERSION_PREPARE);
@@ -458,6 +460,8 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
             if (budget > 0) {
                 budget -= 1;
                 _dispatch(opId);
+            } else {
+                _queue(opId);
             }
         }
     }
@@ -471,10 +475,10 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         if (inv.phase == InvoiceTypes.InvoicePhase.Committed) revert AlreadyCommitted();
         if (!_isLive(inv.phase)) revert NotCancellable();
         if (block.timestamp >= inv.terms.expiresAt) {
-            _terminate(invoiceId, inv, InvoiceTypes.InvoicePhase.Expired, InvoiceTypes.Reason.Expired);
+            _terminate(invoiceId, inv, InvoiceTypes.InvoicePhase.Expired, true);
             return;
         }
-        _terminate(invoiceId, inv, InvoiceTypes.InvoicePhase.Cancelled, InvoiceTypes.Reason.Cancelled);
+        _terminate(invoiceId, inv, InvoiceTypes.InvoicePhase.Cancelled, true);
     }
 
     /// @notice Permissionless: moves a due invoice to EXPIRED. Reverts if it is not yet due.
@@ -482,7 +486,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         Invoice storage inv = _invoices[invoiceId];
         if (inv.phase == InvoiceTypes.InvoicePhase.None) revert UnknownInvoice();
         if (!_isLive(inv.phase) || block.timestamp < inv.terms.expiresAt) revert NotExpirable();
-        _terminate(invoiceId, inv, InvoiceTypes.InvoicePhase.Expired, InvoiceTypes.Reason.Expired);
+        _terminate(invoiceId, inv, InvoiceTypes.InvoicePhase.Expired, true);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -563,7 +567,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         DepositRec storage d = _deposits[o.depositId];
         if (d.amount != 0) {
             // Logical duplicate: never change the stored decision.
-            if (d.dataHash != dataHash) {
+            if (d.dataHash != uint128(uint256(dataHash))) {
                 _flagIncident(INCIDENT_CONFLICTING_DEPOSIT, o.depositId);
             } else {
                 emit DepositReplayObserved(o.depositId, o.txHash, o.logIndex);
@@ -583,7 +587,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
 
         // Lazy deadline enforcement: a due invoice is closed before this deposit is judged.
         if (_isLive(inv.phase) && block.timestamp >= inv.terms.expiresAt) {
-            _terminate(o.invoiceId, inv, InvoiceTypes.InvoicePhase.Expired, InvoiceTypes.Reason.Expired);
+            _terminate(o.invoiceId, inv, InvoiceTypes.InvoicePhase.Expired, true);
         }
 
         InvoiceTypes.InvoicePhase phase = inv.phase;
@@ -597,8 +601,8 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         d.payer = o.payer;
         d.chainIdx = o.idx;
         d.depositedAt = o.depositedAt;
-        d.amount = o.amount;
-        d.dataHash = dataHash;
+        d.amount = uint64(o.amount);
+        d.dataHash = uint128(uint256(dataHash));
 
         uint256 due = inv.terms.amount;
         InvoiceTypes.Reason reason;
@@ -643,7 +647,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
                 );
             }
             // Decision is stored before any callback is requested.
-            _terminate(o.invoiceId, inv, InvoiceTypes.InvoicePhase.Committed, InvoiceTypes.Reason.Winner);
+            _terminate(o.invoiceId, inv, InvoiceTypes.InvoicePhase.Committed, true);
         } else {
             d.decision = InvoiceTypes.Decision.Refund;
             d.reason = reason;
@@ -656,13 +660,18 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
 
         // Bounded immediate dispatch, financial operations first. Anything left stays queued for cron.
         uint8 budget = IMMEDIATE_DISPATCH;
-        if (e.releaseOp != bytes32(0) && budget > 0 && gasleft() > IMMEDIATE_GAS_FLOOR) {
-            budget -= 1;
-            _dispatch(e.releaseOp);
+        if (e.releaseOp != bytes32(0)) budget = _dispatchOrQueue(e.releaseOp, budget);
+        if (e.refundOp != bytes32(0)) _dispatchOrQueue(e.refundOp, budget);
+    }
+
+    /// @dev Dispatches now while budget and gas allow, otherwise defers to the next cron tick.
+    function _dispatchOrQueue(bytes32 id, uint8 budget) private returns (uint8) {
+        if (budget > 0 && gasleft() > IMMEDIATE_GAS_FLOOR) {
+            _dispatch(id);
+            return budget - 1;
         }
-        if (e.refundOp != bytes32(0) && budget > 0 && gasleft() > IMMEDIATE_GAS_FLOOR) {
-            _dispatch(e.refundOp);
-        }
+        _queue(id);
+        return budget;
     }
 
     struct Decided {
@@ -752,7 +761,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
             inv.prepareAckMask |= uint8(1) << idx;
             if (inv.prepareAckMask == inv.terms.chainMask) {
                 if (block.timestamp >= inv.terms.expiresAt) {
-                    _terminate(invoiceId, inv, InvoiceTypes.InvoicePhase.Expired, InvoiceTypes.Reason.Expired);
+                    _terminate(invoiceId, inv, InvoiceTypes.InvoicePhase.Expired, true);
                 } else {
                     _openInvoice(invoiceId, inv);
                 }
@@ -775,10 +784,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         for (uint8 i = 0; i < InvoiceTypes.CHAIN_COUNT; i++) {
             if (inv.terms.chainMask & (uint8(1) << i) == 0) continue;
             bytes32 opId = _createOp(InvoiceTypes.OpKind.Open, i, invoiceId, 0, 0, InvoiceTypes.VERSION_OPEN);
-            if (budget > 0 && gasleft() > IMMEDIATE_GAS_FLOOR) {
-                budget -= 1;
-                _dispatch(opId);
-            }
+            budget = _dispatchOrQueue(opId, budget);
         }
     }
 
@@ -790,35 +796,56 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         return p == InvoiceTypes.InvoicePhase.Preparing || p == InvoiceTypes.InvoicePhase.Open;
     }
 
-    /// @dev Moves a live invoice to a terminal phase, queues CLOSE for every selected chain, and
-    ///      supersedes unsent PREPARE/OPEN retries. Never touches financial operations.
-    function _terminate(
-        bytes32 invoiceId,
-        Invoice storage inv,
-        InvoiceTypes.InvoicePhase to,
-        InvoiceTypes.Reason reason
-    ) private {
+    /// @dev Moves a live invoice to a terminal phase. The CLOSE operations are created lazily by
+    ///      `_startClose` when the invoice queue next pops this invoice (cron or `processDue`), which
+    ///      keeps the decision transaction cheap. Never touches financial operations. Pending PREPARE
+    ///      and OPEN retries stop on their own because they are no longer relevant (`_isRelevant`).
+    function _terminate(bytes32 invoiceId, Invoice storage inv, InvoiceTypes.InvoicePhase to, bool queueClose)
+        private
+    {
         inv.phase = to;
         inv.version = InvoiceTypes.VERSION_CLOSE;
         activeInvoices -= 1;
         emit InvoicePhaseChanged(invoiceId, uint8(to), InvoiceTypes.VERSION_CLOSE);
+        if (queueClose) _invoiceQueue.push(uint64(block.timestamp), invoiceId);
+    }
 
+    /// @dev Creates and requests CLOSE for every selected chain, once per invoice.
+    function _startClose(bytes32 invoiceId, Invoice storage inv) private {
+        inv.closeStarted = true;
+        InvoiceTypes.InvoicePhase p = inv.phase;
+        uint8 reason = p == InvoiceTypes.InvoicePhase.Cancelled
+            ? uint8(InvoiceTypes.Reason.Cancelled)
+            : (p == InvoiceTypes.InvoicePhase.Expired
+                    ? uint8(InvoiceTypes.Reason.Expired)
+                    : uint8(InvoiceTypes.Reason.Winner));
+        uint8 budget = IMMEDIATE_DISPATCH;
         for (uint8 i = 0; i < InvoiceTypes.CHAIN_COUNT; i++) {
             if (inv.terms.chainMask & (uint8(1) << i) == 0) continue;
-            _supersede(invoiceId, i, InvoiceTypes.OpKind.Prepare, InvoiceTypes.VERSION_PREPARE);
-            _supersede(invoiceId, i, InvoiceTypes.OpKind.Open, InvoiceTypes.VERSION_OPEN);
-            _createOp(InvoiceTypes.OpKind.Close, i, invoiceId, 0, uint8(reason), InvoiceTypes.VERSION_CLOSE);
+            bytes32 opId =
+                _createOp(InvoiceTypes.OpKind.Close, i, invoiceId, 0, reason, InvoiceTypes.VERSION_CLOSE);
+            budget = _dispatchOrQueue(opId, budget);
         }
     }
 
-    function _supersede(bytes32 invoiceId, uint8 idx, InvoiceTypes.OpKind kind, uint64 version) private {
-        bytes32 id =
-            InvoiceTypes.opId(address(this), invoiceId, _chains[idx].chainId, kind, invoiceId, version);
-        Op storage op = _ops[id];
-        if (op.state == InvoiceTypes.OpState.Queued || op.state == InvoiceTypes.OpState.Requested) {
-            op.state = InvoiceTypes.OpState.Superseded;
-            emit OperationSuperseded(id);
-        }
+    /// @dev PREPARE is only relevant while Preparing and OPEN only while Open; after a terminal phase
+    ///      they are superseded instead of being requested again.
+    function _isRelevant(Op storage op) private view returns (bool) {
+        InvoiceTypes.OpKind k = op.kind;
+        if (k != InvoiceTypes.OpKind.Prepare && k != InvoiceTypes.OpKind.Open) return true;
+        InvoiceTypes.InvoicePhase p = _invoices[op.subjectId].phase;
+        return k == InvoiceTypes.OpKind.Prepare
+            ? p == InvoiceTypes.InvoicePhase.Preparing
+            : p == InvoiceTypes.InvoicePhase.Open;
+    }
+
+    function _versionOf(Op storage op) private view returns (uint64) {
+        InvoiceTypes.OpKind k = op.kind;
+        if (k == InvoiceTypes.OpKind.Prepare) return InvoiceTypes.VERSION_PREPARE;
+        if (k == InvoiceTypes.OpKind.Open) return InvoiceTypes.VERSION_OPEN;
+        if (k == InvoiceTypes.OpKind.Close) return InvoiceTypes.VERSION_CLOSE;
+        if (k == InvoiceTypes.OpKind.PauseIntake) return uint64(uint256(op.subjectId));
+        return 1; // Release and Refund
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -834,23 +861,32 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         uint64 version
     ) private returns (bytes32 id) {
         bytes32 invoiceId = _subjectInvoice(kind, subjectId);
-        id = InvoiceTypes.opId(address(this), invoiceId, _chains[idx].chainId, kind, subjectId, version);
+        uint256 destination = _chainId(idx);
+        id = InvoiceTypes.opId(address(this), invoiceId, destination, kind, subjectId, version);
         Op storage op = _ops[id];
         if (op.state != InvoiceTypes.OpState.None) return id; // content is immutable once stored
+        if (amount > type(uint64).max) revert BadArguments();
         // forge-lint: disable-start(unsafe-typecast)
         op.subjectId = subjectId;
-        op.amount = uint128(amount);
+        op.amount = uint64(amount);
         op.kind = kind;
         op.chainIdx = idx;
         op.state = InvoiceTypes.OpState.Queued;
         op.aux = aux;
-        op.version = version;
         op.nextEligibleAt = uint64(block.timestamp);
         // forge-lint: disable-end(unsafe-typecast)
-        _retryQueue.push(uint64(block.timestamp), id);
         emit OperationCreated(
-            id, invoiceId, uint8(kind), _chains[idx].chainId, subjectId, keccak256(_payload(id, op)), version
+            id, invoiceId, uint8(kind), destination, subjectId, keccak256(_payload(id, op)), version
         );
+    }
+
+    function _chainId(uint8 idx) private view returns (uint256) {
+        return idx == InvoiceTypes.CHAIN_BASE ? BASE_CHAIN_ID : UNICHAIN_CHAIN_ID;
+    }
+
+    /// @dev Defers a freshly created operation to the durable retry queue, eligible immediately.
+    function _queue(bytes32 id) private {
+        _retryQueue.push(_ops[id].nextEligibleAt, id);
     }
 
     function _subjectInvoice(InvoiceTypes.OpKind kind, bytes32 subjectId) private view returns (bytes32) {
@@ -881,7 +917,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
     function _payload(bytes32 id, Op storage op) private view returns (bytes memory) {
         InvoiceTypes.OpKind k = op.kind;
         if (k == InvoiceTypes.OpKind.PauseIntake) {
-            return Payloads.pauseIntake(id, op.aux == 1, op.version);
+            return Payloads.pauseIntake(id, op.aux == 1, _versionOf(op));
         }
         bytes32 invoiceId = _subjectInvoice(k, op.subjectId);
         Invoice storage inv = _invoices[invoiceId];
@@ -891,14 +927,18 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
                 id,
                 invoiceId,
                 th,
-                op.version,
+                InvoiceTypes.VERSION_PREPARE,
                 inv.terms.amount,
                 inv.terms.expiresAt,
                 _recipientFor(inv, op.chainIdx)
             );
         }
-        if (k == InvoiceTypes.OpKind.Open) return Payloads.open(id, invoiceId, th, op.version);
-        if (k == InvoiceTypes.OpKind.Close) return Payloads.close(id, invoiceId, th, op.version, op.aux);
+        if (k == InvoiceTypes.OpKind.Open) {
+            return Payloads.open(id, invoiceId, th, InvoiceTypes.VERSION_OPEN);
+        }
+        if (k == InvoiceTypes.OpKind.Close) {
+            return Payloads.close(id, invoiceId, th, InvoiceTypes.VERSION_CLOSE, op.aux);
+        }
         if (k == InvoiceTypes.OpKind.Release) {
             return Payloads.release(id, invoiceId, op.subjectId, th, op.amount);
         }
@@ -918,6 +958,11 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         Op storage op = _ops[id];
         InvoiceTypes.OpState st = op.state;
         if (st != InvoiceTypes.OpState.Queued && st != InvoiceTypes.OpState.Requested) return;
+        if (!_isRelevant(op)) {
+            op.state = InvoiceTypes.OpState.Superseded;
+            emit OperationSuperseded(id);
+            return;
+        }
 
         uint8 attempt = op.attempts + 1;
         op.attempts = attempt;
@@ -927,11 +972,11 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         op.nextEligibleAt = next;
         _retryQueue.push(next, id);
 
-        ChainCfg memory c = _chains[op.chainIdx];
+        uint8 idx = op.chainIdx;
         try SYSTEM.requestCallbackV_1_0(
             ISystemContract.CallbackConfiguration_V_1_0({
-                chainId: c.chainId,
-                recipient: c.escrow,
+                chainId: _chainId(idx),
+                recipient: _chains[idx].escrow,
                 gasLimit: callbackGas[uint8(op.kind)],
                 payload: _payload(id, op)
             })
@@ -955,31 +1000,51 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
 
     function _processDue(uint16 maxJobs) private {
         if (!registryFrozen) return;
-        bool expiryFirst = true;
-        for (uint16 jobs = 0; jobs < maxJobs && gasleft() > GAS_RESERVE; jobs++) {
-            bool did = expiryFirst ? _popExpiry() : _popRetry();
-            if (!did) did = expiryFirst ? _popRetry() : _popExpiry();
+        bool invoiceFirst = true;
+        uint16 jobs;
+        // Stale entries (acknowledged, superseded or rescheduled) cost little and are not counted as
+        // jobs, but total pops are bounded so a tick can never loop without limit.
+        uint16 pops;
+        uint16 maxPops = maxJobs * 4;
+        while (jobs < maxJobs && pops < maxPops && gasleft() > GAS_RESERVE) {
+            (bool did, bool real) = invoiceFirst ? _popInvoice() : _popRetry();
+            if (!did) (did, real) = invoiceFirst ? _popRetry() : _popInvoice();
             if (!did) break;
-            expiryFirst = !expiryFirst;
+            pops++;
+            if (real) {
+                jobs++;
+                invoiceFirst = !invoiceFirst;
+            }
         }
     }
 
-    function _popExpiry() private returns (bool) {
-        if (_expiryQueue.length() == 0) return false;
-        (uint64 key, bytes32 id) = _expiryQueue.peek();
-        if (key > block.timestamp) return false;
-        _expiryQueue.pop();
+    /// @dev Pops the invoice queue. Live invoices whose deadline has arrived are expired and closed;
+    ///      terminal invoices whose CLOSE has not been requested yet get it now.
+    /// @return did an entry was popped; real the pop did actual work (not a stale entry).
+    function _popInvoice() private returns (bool did, bool real) {
+        if (_invoiceQueue.length() == 0) return (false, false);
+        (uint64 key, bytes32 id) = _invoiceQueue.peek();
+        if (key > block.timestamp) return (false, false);
+        _invoiceQueue.pop();
         Invoice storage inv = _invoices[id];
-        if (_isLive(inv.phase)) {
-            _terminate(id, inv, InvoiceTypes.InvoicePhase.Expired, InvoiceTypes.Reason.Expired);
+        InvoiceTypes.InvoicePhase p = inv.phase;
+        if (_isLive(p)) {
+            if (block.timestamp < inv.terms.expiresAt) return (true, false);
+            _terminate(id, inv, InvoiceTypes.InvoicePhase.Expired, false);
+            _startClose(id, inv);
+            return (true, true);
         }
-        return true;
+        if (p != InvoiceTypes.InvoicePhase.None && !inv.closeStarted) {
+            _startClose(id, inv);
+            return (true, true);
+        }
+        return (true, false);
     }
 
-    function _popRetry() private returns (bool) {
-        if (_retryQueue.length() == 0) return false;
+    function _popRetry() private returns (bool did, bool real) {
+        if (_retryQueue.length() == 0) return (false, false);
         (uint64 key, bytes32 id) = _retryQueue.peek();
-        if (key > block.timestamp) return false;
+        if (key > block.timestamp) return (false, false);
         _retryQueue.pop();
         Op storage op = _ops[id];
         InvoiceTypes.OpState st = op.state;
@@ -987,15 +1052,20 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
             (st != InvoiceTypes.OpState.Queued && st != InvoiceTypes.OpState.Requested)
                 || op.nextEligibleAt != key
         ) {
-            return true; // stale entry: acknowledged, superseded or rescheduled
+            return (true, false); // stale entry: acknowledged, superseded or rescheduled
+        }
+        if (!_isRelevant(op)) {
+            op.state = InvoiceTypes.OpState.Superseded;
+            emit OperationSuperseded(id);
+            return (true, false);
         }
         if (op.attempts >= MAX_AUTO_ATTEMPTS) {
             op.state = InvoiceTypes.OpState.NeedsAttention;
             emit OperationNeedsAttention(id, op.attempts);
-            return true;
+            return (true, true);
         }
         _dispatch(id);
-        return true;
+        return (true, true);
     }
 
     /// @notice Requests delivery of a recorded operation again with the original immutable payload.
@@ -1006,7 +1076,9 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         Op storage op = _ops[opId];
         InvoiceTypes.OpState st = op.state;
         if (st == InvoiceTypes.OpState.None) revert UnknownOperation();
-        if (st == InvoiceTypes.OpState.Acked || st == InvoiceTypes.OpState.Superseded) revert NotRetryable();
+        if (st == InvoiceTypes.OpState.Acked || st == InvoiceTypes.OpState.Superseded || !_isRelevant(op)) {
+            revert NotRetryable();
+        }
 
         if (st != InvoiceTypes.OpState.NeedsAttention) {
             if (block.timestamp < op.nextEligibleAt) revert NotDue(op.nextEligibleAt);
@@ -1027,7 +1099,6 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
             revert RetryCooldown(userAvailableAt);
         }
         op.manualAttempts += 1;
-        op.lastManualAt = uint64(block.timestamp);
         _lastManualBy[opId][msg.sender] = uint64(block.timestamp);
         op.state = InvoiceTypes.OpState.Queued;
         _dispatch(opId);
@@ -1153,7 +1224,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         v.destination = _chains[op.chainIdx].escrow;
         v.amount = op.amount;
         v.aux = op.aux;
-        v.version = op.version;
+        v.version = _versionOf(op);
         v.state = op.state;
         v.attempts = op.attempts;
         v.manualAttempts = op.manualAttempts;
@@ -1164,7 +1235,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
 
     /// @notice Sizes of the durable work queues (stale entries included until popped).
     function queueLengths() external view returns (uint256 expiry, uint256 retry) {
-        return (_expiryQueue.length(), _retryQueue.length());
+        return (_invoiceQueue.length(), _retryQueue.length());
     }
 
     /// @notice Registrations a merchant has made on a UTC day (day = timestamp / 1 days).
@@ -1178,7 +1249,7 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
 
     function _chainOf(uint256 chainId, address emitter) private view returns (bool, uint8) {
         for (uint8 i = 0; i < InvoiceTypes.CHAIN_COUNT; i++) {
-            if (_chains[i].chainId == chainId && _chains[i].escrow == emitter) return (true, i);
+            if (_chainId(i) == chainId && _chains[i].escrow == emitter) return (true, i);
         }
         return (false, 0);
     }

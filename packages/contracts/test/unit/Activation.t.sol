@@ -219,7 +219,7 @@ contract ActivationTest is Harness {
         vm.expectRevert(InvoiceCoordinator.RegistrationRateLimited.selector);
         coord.registerInvoice(t);
         // The next UTC day resets the allowance.
-        vm.warp(block.timestamp + 1 days);
+        vm.warp(_now() + 1 days);
         t = _terms(bytes32(uint256(999)), 10 * USDC, 1 hours, 3);
         vm.prank(merchant);
         coord.registerInvoice(t);
@@ -305,7 +305,7 @@ contract ActivationTest is Harness {
         (bool ok, bytes memory ret) = proxyB.deliver(
             address(escB),
             address(coord),
-            Payloads.prepare(keccak256("x"), id, th, 2, 10 * USDC, uint64(block.timestamp + 1 hours), recipB)
+            Payloads.prepare(keccak256("x"), id, th, 2, 10 * USDC, uint64(_now() + 1 hours), recipB)
         );
         assertFalse(ok);
         assertEq(bytes4(ret), InvoiceEscrow.BadVersion.selector);
