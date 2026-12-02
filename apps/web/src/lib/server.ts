@@ -1,0 +1,27 @@
+/** Server-side reads for public pages. Failures are returned as null, never thrown into a page. */
+const API = process.env.API_ORIGIN ?? "http://localhost:4000";
+
+export async function serverGet<T>(path: string, revalidate = 30): Promise<T | null> {
+  try {
+    const res = await fetch(`${API}/api/v1${path}`, { next: { revalidate }, headers: { accept: "application/json" } });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { data: T };
+    return j.data;
+  } catch {
+    return null;
+  }
+}
+
+export interface ProofRun {
+  runId: string;
+  scenario: string;
+  status: string;
+  commitSha: string;
+  deploymentId: string;
+  startedAt: string;
+  endedAt: string | null;
+  conditions: Record<string, string | number | boolean>;
+  links: { label: string; chainId: number; txHash: string }[];
+  measurements: Record<string, unknown>;
+  failures: { step: string; reason: string }[];
+}

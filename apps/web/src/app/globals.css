@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+/* Calm, precise payment operations. Light base, ink type, one restrained green. */
+@theme {
+  --color-paper: #faf9f5;
+  --color-surface: #ffffff;
+  --color-sunken: #f2f1ea;
+  --color-ink: #14201b;
+  --color-ink-2: #3d4a43;
+  --color-ink-3: #5c6a62;
+  --color-line: #dedcd1;
+  --color-line-strong: #c4c1b3;
+  --color-green: #1d5a43;
+  --color-green-strong: #134532;
+  --color-green-soft: #e3efe8;
+  --color-amber: #8a5a00;
+  --color-amber-soft: #fbf0d6;
+  --color-red: #a32a1f;
+  --color-red-soft: #fbe5e1;
+  --color-blue: #214f8a;
+  --color-blue-soft: #e4edf8;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-card: 10px;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  min-height: 100dvh;
+  font-size: 16px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+}
+p, li { text-wrap: pretty; }
+
+/* Visible, consistent focus for keyboard users. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-green);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection { background: var(--color-green-soft); }
+
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.mono { font-family: var(--font-mono); font-size: 0.92em; }
+
+/* Long hashes and addresses must wrap, never widen the page. */
+.break-hash { overflow-wrap: anywhere; word-break: break-all; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+dialog { color: var(--color-ink); }
+dialog::backdrop { background: rgb(20 32 27 / 0.45); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes tb-spin { to { transform: rotate(360deg); } }
+.tb-spin { animation: tb-spin 0.9s linear infinite; }
+
+/* Print: receipts and invoices print clean, without chrome. */
+@media print {
+  .no-print { display: none !important; }
+  html, body { background: #fff !important; }
+  .print-card { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+  a { color: inherit; text-decoration: none; }
+}
