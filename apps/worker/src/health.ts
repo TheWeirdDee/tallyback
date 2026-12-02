@@ -15,6 +15,10 @@ export interface ChainHealth {
   nativeBalanceWei: string | null;
   debtWei: string | null;
   reservesWei: string | null;
+  /** Pricing inputs used to estimate how many callbacks the funds cover. */
+  gasPriceWei: string | null;
+  coeffPer1000: string | null;
+  extraGas: string | null;
   error?: string;
   /** Coordinator only. */
   coordinator?: {
@@ -62,6 +66,9 @@ export async function sampleChain(
     nativeBalanceWei: null,
     debtWei: null,
     reservesWei: null,
+    gasPriceWei: null,
+    coeffPer1000: null,
+    extraGas: null,
   };
   try {
     const { v: block, ms } = await timed(() => client.getBlock({ blockTag: "latest" }));
@@ -73,6 +80,12 @@ export async function sampleChain(
     // Debt and reserves are read from the service provider (system contract or callback proxy).
     out.debtWei = ((await client.readContract({ address: servicePoint, abi: payableAbi, functionName: "debt", args: [contract] }).catch(() => null)) ?? null)?.toString() ?? null;
     out.reservesWei = ((await client.readContract({ address: servicePoint, abi: payableAbi, functionName: "reserves", args: [contract] }).catch(() => null)) ?? null)?.toString() ?? null;
+
+    const price = async (fn: string) =>
+      ((await client.readContract({ address: servicePoint, abi: [{ type: "function", name: fn, stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] }] as const, functionName: fn } as never).catch(() => null)) as bigint | null)?.toString() ?? null;
+    out.gasPriceWei = (await client.getGasPrice().catch(() => null))?.toString() ?? null;
+    out.coeffPer1000 = await price("_gasPriceCoeffPer1000");
+    out.extraGas = await price("_extraGas");
 
     if (isLasna) {
       const r = (fn: string) => client.readContract({ address: contract, abi: invoiceCoordinatorAbi, functionName: fn } as never);

@@ -5,3 +5,4 @@ export * from "./hash";
 export * from "./manifest";
 export * from "./status";
 export * from "./projection";
+export * from "./evidence";

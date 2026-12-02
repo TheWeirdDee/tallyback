@@ -81,6 +81,9 @@ importers:
       '@tallyback/devnet':
         specifier: workspace:*
         version: link:../../packages/devnet
+      '@tallyback/worker':
+        specifier: workspace:*
+        version: link:../worker
       '@types/node':
         specifier: 22.20.7
         version: 22.20.7

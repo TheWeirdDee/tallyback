@@ -28,5 +28,9 @@
     "tsup": "8",
     "tsx": "4.23.15",
     "vitest": "3.2.7"
+  },
+  "exports": {
+    "./worker": "./src/worker.ts",
+    "./log": "./src/log.ts"
   }
 }
