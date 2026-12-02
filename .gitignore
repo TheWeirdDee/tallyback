@@ -1,0 +1,38 @@
+# dependencies and build output
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+out/
+cache/
+coverage/
+*.tsbuildinfo
+.turbo/
+
+# secrets and local environment: never commit
+.env
+.env.*
+!.env.example
+.secrets/
+*.keystore
+*.pem
+keystores/
+
+# foundry local artifacts
+packages/contracts/broadcast/
+packages/contracts/cache/
+packages/contracts/out/
+packages/contracts/snapshots/
+packages/contracts/.gas-snapshot
+
+# test and tooling output
+playwright-report/
+test-results/
+blob-report/
+*.log
+.DS_Store
+
+# private working files, never part of the public repo
+.private/
+.scratch/

@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.sol linguist-language=Solidity
+*.lock -diff
+pnpm-lock.yaml -diff
