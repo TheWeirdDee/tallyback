@@ -128,7 +128,7 @@ describe("workspaces and error shape", () => {
     const r = await call("POST", "/workspaces", { session: sess, body: { name: "" } });
     expect(r.status).toBe(400);
     expect(r.json!.error!.fieldErrors).toBeTruthy();
-    expect((r.json as { error: { requestId: string } }).error.requestId).toBeTruthy();
+    expect((r.json as unknown as { error: { requestId: string } }).error.requestId).toBeTruthy();
     const bad = await call("GET", "/workspaces/not-a-uuid", { session: sess });
     expect([400, 404]).toContain(bad.status);
   });
