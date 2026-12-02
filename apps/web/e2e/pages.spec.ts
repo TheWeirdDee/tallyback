@@ -119,7 +119,8 @@ for (const vp of VIEWPORTS) {
         await p.setViewportSize({ width: vp.width, height: vp.height });
         await p.goto(path);
         await expect(p.locator("h1").first()).toBeVisible();
-        await p.waitForLoadState("networkidle");
+        // Loading skeletons are gone, so the page is checked in its settled state.
+        await expect(p.locator(".animate-pulse")).toHaveCount(0);
         await noHorizontalScroll(p);
         await accessible(p);
         if (SHOTS)
