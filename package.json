@@ -1,0 +1,46 @@
+{
+  "name": "tallyback",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Multichain USDC invoicing with automatic duplicate-payment refunds, coordinated by Reactive Omni.",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0",
+    "pnpm": ">=10.28.0"
+  },
+  "scripts": {
+    "setup": "tsx scripts/setup.ts",
+    "dev": "tsx scripts/dev.ts",
+    "build": "pnpm -r --workspace-concurrency=1 run build",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "eslint . && prettier --check \"**/*.{ts,tsx,json,md,yml,yaml}\" --log-level warn",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md,yml,yaml}\"",
+    "test": "pnpm run contracts:test && pnpm -r --workspace-concurrency=1 run test",
+    "test:e2e": "pnpm --filter @tallyback/web run test:e2e",
+    "contracts:build": "cd packages/contracts && forge build",
+    "contracts:test": "cd packages/contracts && forge test --no-match-path 'test/integration/*'",
+    "contracts:test:fork": "cd packages/contracts && RUN_FORK_TESTS=1 forge test --match-path 'test/integration/*'",
+    "contracts:abi": "tsx scripts/export-abi.ts",
+    "contracts:deploy": "tsx scripts/deploy.ts",
+    "contracts:verify": "tsx scripts/verify-deployment.ts",
+    "smoke:live": "tsx scripts/smoke-live.ts",
+    "evidence:verify": "tsx scripts/evidence-verify.ts",
+    "db:migrate": "pnpm --filter @tallyback/database run migrate",
+    "db:generate": "pnpm --filter @tallyback/database run generate"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "22.20.7",
+    "eslint": "9.39.5",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

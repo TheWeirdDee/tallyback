@@ -1,0 +1,37 @@
+{
+  "name": "@tallyback/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup src/index.ts --format esm --target node22 --out-dir dist --no-splitting --noExternal @tallyback/shared --noExternal @tallyback/database --noExternal @tallyback/sdk",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.5",
+    "@fastify/cors": "11.4.3",
+    "@fastify/helmet": "13.2.0",
+    "@tallyback/database": "workspace:*",
+    "@tallyback/sdk": "workspace:*",
+    "@tallyback/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.8",
+    "ioredis": "6.1.0",
+    "pdf-lib": "1.17.1",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "undici": "8.14.0",
+    "viem": "2.58.8",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
+    "tsup": "8",
+    "tsx": "4.23.15",
+    "vitest": "3.2.7"
+  }
+}
