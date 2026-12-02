@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./abi": "./src/generated/abi.ts"
+    "./abi": "./src/generated/abi.ts",
+    "./node": "./src/node/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -16,6 +17,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "vitest": "3.2.7"
+    "vitest": "3.2.7",
+    "@types/node": "22.20.7"
   }
 }
