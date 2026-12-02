@@ -35,5 +35,10 @@
     "tsup": "8",
     "tsx": "4.23.15",
     "vitest": "3.2.7"
+  },
+  "exports": {
+    "./app": "./src/app.ts",
+    "./config": "./src/config.ts",
+    "./rate-limit": "./src/lib/rate-limit.ts"
   }
 }

@@ -41,3 +41,7 @@ blob-report/
 deployments/.deploy-state.json
 deployments/*.tmp
 evidence/isolated/
+
+# local dev stack state
+.dev/
+.dev-e2e/

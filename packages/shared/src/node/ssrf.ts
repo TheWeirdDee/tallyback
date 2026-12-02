@@ -125,7 +125,8 @@ export function validateUrlShape(raw: string, policy: UrlPolicy = {}): URL {
   if (policy.allowInsecure && url.protocol !== "https:" && url.protocol !== "http:") {
     throw new UnsafeUrlError("only http(s) is allowed", "scheme");
   }
-  if (url.username || url.password) throw new UnsafeUrlError("credentials are not allowed", "credentials");
+  if (url.username || url.password)
+    throw new UnsafeUrlError("credentials are not allowed", "credentials");
   if (!policy.allowInsecure && url.port && url.port !== "443") {
     throw new UnsafeUrlError("only port 443 is allowed", "port");
   }
@@ -145,7 +146,10 @@ export function validateUrlShape(raw: string, policy: UrlPolicy = {}): URL {
  * resolves to both public and private addresses is rejected, which defeats simple DNS rebinding. The
  * caller must connect to the returned address (not re-resolve) and must not follow redirects.
  */
-export async function resolveSafeTarget(raw: string, policy: UrlPolicy = {}): Promise<ResolvedTarget> {
+export async function resolveSafeTarget(
+  raw: string,
+  policy: UrlPolicy = {},
+): Promise<ResolvedTarget> {
   const url = validateUrlShape(raw, policy);
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const resolver = policy.resolver ?? ((h: string) => lookup(h, { all: true }));

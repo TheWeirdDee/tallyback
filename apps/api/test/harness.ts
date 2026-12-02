@@ -11,7 +11,8 @@ import { buildApp, type BuiltApp } from "../src/app";
 import type { ApiEnv } from "../src/config";
 import { MemoryRateLimiter } from "../src/lib/rate-limit";
 
-const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://tallyback:tallyback@localhost:5432/tallyback";
+const ADMIN_URL =
+  process.env.TEST_DATABASE_URL ?? "postgres://tallyback:tallyback@localhost:5432/tallyback";
 export const WEB_ORIGIN = "http://localhost:3000";
 export const ENC_KEY = "ab".repeat(32);
 export const USDC = 1_000_000n;
@@ -43,7 +44,8 @@ export async function startStack(over: Partial<ApiEnv> = {}): Promise<Stack> {
   const tx = new Transport(dn);
   await tx.start();
   for (const id of [BASE_SEPOLIA_ID, UNICHAIN_SEPOLIA_ID]) {
-    for (const p of [dn.accounts.payerA, dn.accounts.payerB]) await dn.fundPayer(id, p.address, 1_000n * USDC);
+    for (const p of [dn.accounts.payerA, dn.accounts.payerB])
+      await dn.fundPayer(id, p.address, 1_000n * USDC);
   }
   const env: ApiEnv = {
     NODE_ENV: "test",
@@ -125,7 +127,11 @@ export interface CallOptions {
 
 export function api(stack: Stack) {
   const app = stack.built.app;
-  return async function call(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, o: CallOptions = {}) {
+  return async function call(
+    method: "GET" | "POST" | "PATCH" | "DELETE",
+    url: string,
+    o: CallOptions = {},
+  ) {
     const headers: Record<string, string> = { ...(o.headers ?? {}) };
     if (o.session) {
       headers.cookie = o.session.cookie;
@@ -135,8 +141,17 @@ export function api(stack: Stack) {
       }
     }
     if (o.bearer) headers.authorization = `Bearer ${o.bearer}`;
-    const res = await app.inject({ method, url: `/api/v1${url}`, headers, payload: o.body as never });
-    let json: { data?: unknown; meta?: Record<string, unknown>; error?: { code: string; message: string; fieldErrors?: Record<string, string> } } | null = null;
+    const res = await app.inject({
+      method,
+      url: `/api/v1${url}`,
+      headers,
+      payload: o.body as never,
+    });
+    let json: {
+      data?: unknown;
+      meta?: Record<string, unknown>;
+      error?: { code: string; message: string; fieldErrors?: Record<string, string> };
+    } | null = null;
     try {
       json = res.json();
     } catch {
@@ -146,7 +161,11 @@ export function api(stack: Stack) {
   };
 }
 
-export async function login(stack: Stack, account: HDAccount, opts: { chainId?: number } = {}): Promise<Session> {
+export async function login(
+  stack: Stack,
+  account: HDAccount,
+  opts: { chainId?: number } = {},
+): Promise<Session> {
   stack.limiter.reset();
   const call = api(stack);
   const n = await call("POST", "/auth/nonce");
@@ -161,19 +180,39 @@ export async function login(stack: Stack, account: HDAccount, opts: { chainId?: 
     statement: "Sign in to Tallyback. This is free and does not move funds.",
   });
   const signature = await account.signMessage({ message });
-  const v = await stack.built.app.inject({ method: "POST", url: "/api/v1/auth/verify", payload: { message, signature } });
+  const v = await stack.built.app.inject({
+    method: "POST",
+    url: "/api/v1/auth/verify",
+    payload: { message, signature },
+  });
   if (v.statusCode !== 200) throw new Error(`login failed ${v.statusCode} ${v.body}`);
   const cookies = v.cookies;
   const session = cookies.find((c) => c.name === "tb_session")!;
   const csrf = cookies.find((c) => c.name === "tb_csrf")!;
   const body = v.json().data as { workspaces: { id: string }[]; user: { wallet: string } };
-  return { cookie: `tb_session=${session.value}; tb_csrf=${csrf.value}`, csrf: csrf.value, workspaceId: body.workspaces[0]!.id, wallet: body.user.wallet };
+  return {
+    cookie: `tb_session=${session.value}; tb_csrf=${csrf.value}`,
+    csrf: csrf.value,
+    workspaceId: body.workspaces[0]!.id,
+    wallet: body.user.wallet,
+  };
 }
 
-export async function signSiwe(stack: Stack, account: HDAccount, over: { domain?: string; uri?: string; nonce?: string; issuedAt?: Date; expirationTime?: Date } = {}) {
+export async function signSiwe(
+  stack: Stack,
+  account: HDAccount,
+  over: {
+    domain?: string;
+    uri?: string;
+    nonce?: string;
+    issuedAt?: Date;
+    expirationTime?: Date;
+  } = {},
+) {
   stack.limiter.reset();
   const call = api(stack);
-  const nonce = over.nonce ?? ((await call("POST", "/auth/nonce")).json!.data as { nonce: string }).nonce;
+  const nonce =
+    over.nonce ?? ((await call("POST", "/auth/nonce")).json!.data as { nonce: string }).nonce;
   const message = createSiweMessage({
     address: account.address,
     chainId: 5318007,
@@ -205,7 +244,8 @@ export function pdfText(buf: Buffer): string {
     }
     const text = body.toString("latin1");
     // pdf-lib shows standard-font text as hex strings: <48656c6c6f> Tj
-    for (const t of text.matchAll(/<([0-9a-fA-F]+)>\s*Tj/g)) out.push(Buffer.from(t[1]!, "hex").toString("latin1"));
+    for (const t of text.matchAll(/<([0-9a-fA-F]+)>\s*Tj/g))
+      out.push(Buffer.from(t[1]!, "hex").toString("latin1"));
   }
   return out.join("\n");
 }

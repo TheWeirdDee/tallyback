@@ -31,13 +31,25 @@ describe("webhook signatures", () => {
   it("verifies a valid signature and rejects tampering", () => {
     const h = signWebhook("sec", body, 1_000);
     expect(verifyWebhook("sec", body, h, { nowSeconds: 1_100 })).toEqual({ ok: true });
-    expect(verifyWebhook("sec", body + " ", h, { nowSeconds: 1_100 })).toEqual({ ok: false, reason: "mismatch" });
-    expect(verifyWebhook("other", body, h, { nowSeconds: 1_100 })).toEqual({ ok: false, reason: "mismatch" });
+    expect(verifyWebhook("sec", body + " ", h, { nowSeconds: 1_100 })).toEqual({
+      ok: false,
+      reason: "mismatch",
+    });
+    expect(verifyWebhook("other", body, h, { nowSeconds: 1_100 })).toEqual({
+      ok: false,
+      reason: "mismatch",
+    });
   });
   it("enforces the 5 minute tolerance in both directions", () => {
     const h = signWebhook("sec", body, 1_000);
-    expect(verifyWebhook("sec", body, h, { nowSeconds: 1_301 })).toEqual({ ok: false, reason: "stale" });
-    expect(verifyWebhook("sec", body, h, { nowSeconds: 699 })).toEqual({ ok: false, reason: "stale" });
+    expect(verifyWebhook("sec", body, h, { nowSeconds: 1_301 })).toEqual({
+      ok: false,
+      reason: "stale",
+    });
+    expect(verifyWebhook("sec", body, h, { nowSeconds: 699 })).toEqual({
+      ok: false,
+      reason: "stale",
+    });
   });
   it("accepts either secret during a rotation overlap and rejects malformed headers", () => {
     const h = signWebhook("old", body, 5);
@@ -97,9 +109,13 @@ describe("SSRF policy", () => {
       { address: "93.184.216.34", family: 4 },
       { address: "10.0.0.5", family: 4 },
     ];
-    await expect(resolveSafeTarget("https://evil.example/hook", { resolver: mixed })).rejects.toThrow(/disallowed/);
+    await expect(
+      resolveSafeTarget("https://evil.example/hook", { resolver: mixed }),
+    ).rejects.toThrow(/disallowed/);
     const priv = async () => [{ address: "127.0.0.1", family: 4 }];
-    await expect(resolveSafeTarget("https://evil.example/hook", { resolver: priv })).rejects.toThrow();
+    await expect(
+      resolveSafeTarget("https://evil.example/hook", { resolver: priv }),
+    ).rejects.toThrow();
     const ok = async () => [{ address: "93.184.216.34", family: 4 }];
     const t = await resolveSafeTarget("https://good.example/hook", { resolver: ok });
     expect(t.address).toBe("93.184.216.34");

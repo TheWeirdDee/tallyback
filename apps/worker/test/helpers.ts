@@ -2,9 +2,12 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import pg from "pg";
 import { createDb, runMigrations, type DbHandle } from "@tallyback/database";
 
-const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://tallyback:tallyback@localhost:5432/tallyback";
+const ADMIN_URL =
+  process.env.TEST_DATABASE_URL ?? "postgres://tallyback:tallyback@localhost:5432/tallyback";
 
-export async function createTestDb(prefix = "tb_w"): Promise<{ handle: DbHandle; url: string; drop(): Promise<void> }> {
+export async function createTestDb(
+  prefix = "tb_w",
+): Promise<{ handle: DbHandle; url: string; drop(): Promise<void> }> {
   const name = `${prefix}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
@@ -58,7 +61,11 @@ export async function startReceiver(statuses: number[] = []): Promise<{
   };
 }
 
-export async function waitFor<T>(fn: () => Promise<T | null | undefined | false>, timeoutMs = 15_000, label = "condition"): Promise<T> {
+export async function waitFor<T>(
+  fn: () => Promise<T | null | undefined | false>,
+  timeoutMs = 15_000,
+  label = "condition",
+): Promise<T> {
   const end = Date.now() + timeoutMs;
   for (;;) {
     const v = await fn();

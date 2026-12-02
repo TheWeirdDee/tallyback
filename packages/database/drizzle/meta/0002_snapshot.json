@@ -108,12 +108,8 @@
           "name": "api_keys_workspace_id_workspaces_id_fk",
           "tableFrom": "api_keys",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -366,12 +362,8 @@
           "name": "callback_attempts_op_id_operations_op_id_fk",
           "tableFrom": "callback_attempts",
           "tableTo": "operations",
-          "columnsFrom": [
-            "op_id"
-          ],
-          "columnsTo": [
-            "op_id"
-          ],
+          "columnsFrom": ["op_id"],
+          "columnsTo": ["op_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -379,10 +371,7 @@
       "compositePrimaryKeys": {
         "callback_attempts_op_id_attempt_pk": {
           "name": "callback_attempts_op_id_attempt_pk",
-          "columns": [
-            "op_id",
-            "attempt"
-          ]
+          "columns": ["op_id", "attempt"]
         }
       },
       "uniqueConstraints": {},
@@ -603,12 +592,7 @@
       "compositePrimaryKeys": {
         "chain_events_chain_id_block_hash_tx_hash_log_index_pk": {
           "name": "chain_events_chain_id_block_hash_tx_hash_log_index_pk",
-          "columns": [
-            "chain_id",
-            "block_hash",
-            "tx_hash",
-            "log_index"
-          ]
+          "columns": ["chain_id", "block_hash", "tx_hash", "log_index"]
         }
       },
       "uniqueConstraints": {},
@@ -669,10 +653,7 @@
       "compositePrimaryKeys": {
         "checkpoints_chain_id_stream_pk": {
           "name": "checkpoints_chain_id_stream_pk",
-          "columns": [
-            "chain_id",
-            "stream"
-          ]
+          "columns": ["chain_id", "stream"]
         }
       },
       "uniqueConstraints": {},
@@ -902,12 +883,8 @@
           "name": "deposits_invoice_uuid_invoices_id_fk",
           "tableFrom": "deposits",
           "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_uuid"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invoice_uuid"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1194,12 +1171,7 @@
       "compositePrimaryKeys": {
         "idempotency_keys_workspace_id_key_method_path_pk": {
           "name": "idempotency_keys_workspace_id_key_method_path_pk",
-          "columns": [
-            "workspace_id",
-            "key",
-            "method",
-            "path"
-          ]
+          "columns": ["workspace_id", "key", "method", "path"]
         }
       },
       "uniqueConstraints": {},
@@ -1275,12 +1247,8 @@
           "name": "invoice_chains_invoice_id_invoices_id_fk",
           "tableFrom": "invoice_chains",
           "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invoice_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1288,10 +1256,7 @@
       "compositePrimaryKeys": {
         "invoice_chains_invoice_id_chain_id_pk": {
           "name": "invoice_chains_invoice_id_chain_id_pk",
-          "columns": [
-            "invoice_id",
-            "chain_id"
-          ]
+          "columns": ["invoice_id", "chain_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1375,12 +1340,8 @@
           "name": "invoice_items_invoice_id_invoices_id_fk",
           "tableFrom": "invoice_items",
           "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invoice_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1708,12 +1669,8 @@
           "name": "invoices_workspace_id_workspaces_id_fk",
           "tableFrom": "invoices",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2066,12 +2023,8 @@
           "name": "outbox_workspace_id_workspaces_id_fk",
           "tableFrom": "outbox",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2234,10 +2187,7 @@
       "compositePrimaryKeys": {
         "scanned_blocks_chain_id_block_number_pk": {
           "name": "scanned_blocks_chain_id_block_number_pk",
-          "columns": [
-            "chain_id",
-            "block_number"
-          ]
+          "columns": ["chain_id", "block_number"]
         }
       },
       "uniqueConstraints": {},
@@ -2343,12 +2293,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2356,12 +2302,8 @@
           "name": "sessions_nonce_hash_auth_nonces_hash_fk",
           "tableFrom": "sessions",
           "tableTo": "auth_nonces",
-          "columnsFrom": [
-            "nonce_hash"
-          ],
-          "columnsTo": [
-            "hash"
-          ],
+          "columnsFrom": ["nonce_hash"],
+          "columnsTo": ["hash"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2528,12 +2470,8 @@
           "name": "webhook_deliveries_webhook_id_webhooks_id_fk",
           "tableFrom": "webhook_deliveries",
           "tableTo": "webhooks",
-          "columnsFrom": [
-            "webhook_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["webhook_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2541,12 +2479,8 @@
           "name": "webhook_deliveries_event_id_outbox_event_id_fk",
           "tableFrom": "webhook_deliveries",
           "tableTo": "outbox",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "event_id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["event_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2554,11 +2488,7 @@
       "compositePrimaryKeys": {
         "webhook_deliveries_webhook_id_event_id_attempt_pk": {
           "name": "webhook_deliveries_webhook_id_event_id_attempt_pk",
-          "columns": [
-            "webhook_id",
-            "event_id",
-            "attempt"
-          ]
+          "columns": ["webhook_id", "event_id", "attempt"]
         }
       },
       "uniqueConstraints": {},
@@ -2644,12 +2574,8 @@
           "name": "webhook_targets_webhook_id_webhooks_id_fk",
           "tableFrom": "webhook_targets",
           "tableTo": "webhooks",
-          "columnsFrom": [
-            "webhook_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["webhook_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2657,12 +2583,8 @@
           "name": "webhook_targets_event_id_outbox_event_id_fk",
           "tableFrom": "webhook_targets",
           "tableTo": "outbox",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "event_id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["event_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2670,10 +2592,7 @@
       "compositePrimaryKeys": {
         "webhook_targets_webhook_id_event_id_pk": {
           "name": "webhook_targets_webhook_id_event_id_pk",
-          "columns": [
-            "webhook_id",
-            "event_id"
-          ]
+          "columns": ["webhook_id", "event_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2771,12 +2690,8 @@
           "name": "webhooks_workspace_id_workspaces_id_fk",
           "tableFrom": "webhooks",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2868,12 +2783,8 @@
           "name": "workspaces_owner_id_users_id_fk",
           "tableFrom": "workspaces",
           "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }

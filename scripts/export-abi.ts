@@ -27,9 +27,7 @@ for (const [name] of contracts) {
   };
   const abi = JSON.stringify(artifact.abi, null, 2);
   body += `export const ${name[0]!.toLowerCase()}${name.slice(1)}Abi = ${abi} as const;\n\n`;
-  hashes[name] = createHash("sha256")
-    .update(artifact.deployedBytecode.object)
-    .digest("hex");
+  hashes[name] = createHash("sha256").update(artifact.deployedBytecode.object).digest("hex");
 }
 
 // ERC-20 subset used for approvals and balance reads. Not generated: it is the public standard.

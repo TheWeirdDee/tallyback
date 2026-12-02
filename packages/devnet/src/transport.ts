@@ -1,11 +1,11 @@
+import { type Address, type Hex, decodeAbiParameters, hexToBigInt, parseAbiItem } from "viem";
 import {
-  type Address,
-  type Hex,
-  decodeAbiParameters,
-  hexToBigInt,
-  parseAbiItem,
-} from "viem";
-import { DEPOSIT_RECEIVED_TOPIC, LASNA, LASNA_ID, OPERATION_APPLIED_TOPIC, PAYMENT_CHAINS } from "@tallyback/shared";
+  DEPOSIT_RECEIVED_TOPIC,
+  LASNA,
+  LASNA_ID,
+  OPERATION_APPLIED_TOPIC,
+  PAYMENT_CHAINS,
+} from "@tallyback/shared";
 import { artifacts } from "./artifacts";
 import type { Devnet } from "./devnet";
 
@@ -146,7 +146,11 @@ export class Transport {
       const latest = await c.pub.getBlockNumber();
       const from = this.cursor[chainId]!;
       if (latest < from) continue;
-      const logs = await c.pub.getLogs({ address: escrow as Address, fromBlock: from, toBlock: latest });
+      const logs = await c.pub.getLogs({
+        address: escrow as Address,
+        fromBlock: from,
+        toBlock: latest,
+      });
       for (const l of logs) {
         const t0 = l.topics[0];
         const kind =

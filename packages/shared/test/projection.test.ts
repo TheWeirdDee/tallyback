@@ -63,7 +63,11 @@ function activation(): ChainEvent[] {
       expiresAt: "1900000000",
       chainMask: 1,
     }),
-    ev(LASNA_ID, "InvoicePhaseChanged", { invoiceId: INV, phase: InvoicePhase.Preparing, version: 1 }),
+    ev(LASNA_ID, "InvoicePhaseChanged", {
+      invoiceId: INV,
+      phase: InvoicePhase.Preparing,
+      version: 1,
+    }),
     ev(LASNA_ID, "OperationCreated", {
       opId: OP_PREP_B,
       invoiceId: INV,
@@ -132,7 +136,11 @@ function winnerWithExcess(): ChainEvent[] {
       originTxHash: h(5),
       originLogIndex: "0",
     }),
-    ev(LASNA_ID, "InvoicePhaseChanged", { invoiceId: INV, phase: InvoicePhase.Committed, version: 3 }),
+    ev(LASNA_ID, "InvoicePhaseChanged", {
+      invoiceId: INV,
+      phase: InvoicePhase.Committed,
+      version: 3,
+    }),
     ev(LASNA_ID, "OperationCreated", {
       opId: OP_REL,
       invoiceId: INV,
@@ -190,7 +198,9 @@ describe("reduceInvoice", () => {
   });
 
   it("does not count an unacknowledged open operation", () => {
-    const evs = activation().filter((e) => !(e.name === "OperationAcknowledged" && e.args.opId === OP_OPEN_B));
+    const evs = activation().filter(
+      (e) => !(e.name === "OperationAcknowledged" && e.args.opId === OP_OPEN_B),
+    );
     expect(reduceInvoice(INV, evs).openAckMask).toBe(0);
   });
 
@@ -213,7 +223,12 @@ describe("reduceInvoice", () => {
   it("counts a re-emitted OperationApplied once", () => {
     const base = [...activation(), ...winnerWithExcess()];
     const rel = appliedRelease();
-    const replay = { ...rel, blockNumber: rel.blockNumber + 100n, txHash: h(9999), blockHash: h(9998) };
+    const replay = {
+      ...rel,
+      blockNumber: rel.blockNumber + 100n,
+      txHash: h(9999),
+      blockHash: h(9998),
+    };
     const p = reduceInvoice(INV, [...base, rel, replay]);
     expect(p.deposits[0]!.releasedConfirmedRaw).toBe(10_000_000n);
   });
@@ -224,7 +239,8 @@ describe("reduceInvoice", () => {
     const b = reduceInvoice(INV, [...evs].reverse());
     const shuffled = [...evs].sort((x, y) => (x.txHash < y.txHash ? 1 : -1));
     const c = reduceInvoice(INV, shuffled);
-    const strip = (x: typeof a) => JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v));
+    const strip = (x: typeof a) =>
+      JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v));
     expect(strip(b)).toBe(strip(a));
     expect(strip(c)).toBe(strip(a));
   });

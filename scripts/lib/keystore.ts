@@ -21,7 +21,8 @@ interface V3 {
 export function readKeystore(path: string, password: string) {
   const j = JSON.parse(readFileSync(path, "utf8")) as V3;
   const c = j.crypto;
-  if (c.kdf !== "scrypt" || c.cipher !== "aes-128-ctr") throw new Error("unsupported keystore format");
+  if (c.kdf !== "scrypt" || c.cipher !== "aes-128-ctr")
+    throw new Error("unsupported keystore format");
   const k = c.kdfparams;
   const dk = scryptSync(Buffer.from(password), Buffer.from(k.salt, "hex"), k.dklen, {
     N: k.n,
@@ -31,8 +32,13 @@ export function readKeystore(path: string, password: string) {
   });
   const ct = Buffer.from(c.ciphertext, "hex");
   const mac = keccak256(toHex(Buffer.concat([dk.subarray(16, 32), ct])));
-  if (mac.slice(2).toLowerCase() !== c.mac.toLowerCase()) throw new Error("wrong keystore password");
-  const d = createDecipheriv("aes-128-ctr", dk.subarray(0, 16), Buffer.from(c.cipherparams.iv, "hex"));
+  if (mac.slice(2).toLowerCase() !== c.mac.toLowerCase())
+    throw new Error("wrong keystore password");
+  const d = createDecipheriv(
+    "aes-128-ctr",
+    dk.subarray(0, 16),
+    Buffer.from(c.cipherparams.iv, "hex"),
+  );
   const key = `0x${Buffer.concat([d.update(ct), d.final()]).toString("hex")}` as Hex;
   return privateKeyToAccount(key);
 }

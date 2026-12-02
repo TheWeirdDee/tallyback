@@ -1,8 +1,12 @@
 import { z } from "zod";
 
-export const addressSchema = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "Enter a valid wallet address.");
+export const addressSchema = z
+  .string()
+  .regex(/^0x[0-9a-fA-F]{40}$/, "Enter a valid wallet address.");
 export const hash32 = z.string().regex(/^0x[0-9a-fA-F]{64}$/, "Expected a 32-byte hex value.");
-export const rawAmount = z.string().regex(/^(0|[1-9]\d{0,77})$/, "Expected a non-negative integer in base units.");
+export const rawAmount = z
+  .string()
+  .regex(/^(0|[1-9]\d{0,77})$/, "Expected a non-negative integer in base units.");
 export const uuid = z.string().uuid();
 export const isoDate = z.string().datetime({ offset: true });
 export const chainIdSchema = z.coerce.number().int().positive();

@@ -34,7 +34,12 @@ export interface HandlerResult<R> {
   raw?: boolean;
 }
 
-export interface RouteDef<P extends ZodType, Q extends ZodType, B extends ZodType, R extends ZodType> {
+export interface RouteDef<
+  P extends ZodType,
+  Q extends ZodType,
+  B extends ZodType,
+  R extends ZodType,
+> {
   method: "GET" | "POST" | "PATCH" | "DELETE";
   path: string;
   summary: string;
@@ -76,13 +81,15 @@ function fieldErrorsOf(e: ZodError): Record<string, string> {
   return out;
 }
 
-const EMPTY = z.object({});
+/** Default schema for routes that take no params, query or body. */
+export const EMPTY = z.object({});
 
-export function defineRoute<P extends ZodType = typeof EMPTY, Q extends ZodType = typeof EMPTY, B extends ZodType = typeof EMPTY, R extends ZodType = ZodType>(
-  app: FastifyInstance,
-  ctx: AppContext,
-  def: RouteDef<P, Q, B, R>,
-): void {
+export function defineRoute<
+  P extends ZodType = typeof EMPTY,
+  Q extends ZodType = typeof EMPTY,
+  B extends ZodType = typeof EMPTY,
+  R extends ZodType = ZodType,
+>(app: FastifyInstance, ctx: AppContext, def: RouteDef<P, Q, B, R>): void {
   const status = def.status ?? (def.method === "POST" ? 201 : 200);
   registry.push({
     method: def.method,
@@ -111,10 +118,16 @@ export function defineRoute<P extends ZodType = typeof EMPTY, Q extends ZodType 
         let body = {} as z.infer<B>;
         if (def.body) {
           const parsed = def.body.safeParse(req.body ?? {});
-          if (!parsed.success) throw badRequest("Request body is invalid", fieldErrorsOf(parsed.error));
+          if (!parsed.success)
+            throw badRequest("Request body is invalid", fieldErrorsOf(parsed.error));
           body = parsed.data as z.infer<B>;
         }
-        const resolved = await ctx.auth.resolve(req, def.auth, params as Record<string, string>, def.method);
+        const resolved = await ctx.auth.resolve(
+          req,
+          def.auth,
+          params as Record<string, string>,
+          def.method,
+        );
         const result = await def.handler({
           app: ctx,
           req,
@@ -136,8 +149,19 @@ export function defineRoute<P extends ZodType = typeof EMPTY, Q extends ZodType 
           return sendError(reply, requestId, e);
         }
         if (err instanceof ApiError) return sendError(reply, requestId, err);
-        req.log.error({ err: err instanceof Error ? err.message : String(err), requestId }, "unhandled error");
-        return sendError(reply, requestId, new ApiError(500, "internal_error", "Something went wrong. Try again or use the request ID when reporting the issue."));
+        req.log.error(
+          { err: err instanceof Error ? err.message : String(err), requestId },
+          "unhandled error",
+        );
+        return sendError(
+          reply,
+          requestId,
+          new ApiError(
+            500,
+            "internal_error",
+            "Something went wrong. Try again or use the request ID when reporting the issue.",
+          ),
+        );
       }
     },
   });

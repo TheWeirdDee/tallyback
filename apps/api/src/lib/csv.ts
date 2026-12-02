@@ -4,7 +4,12 @@
  */
 export function csvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
-  let s = typeof value === "bigint" ? value.toString() : value instanceof Date ? value.toISOString() : String(value);
+  let s =
+    typeof value === "bigint"
+      ? value.toString()
+      : value instanceof Date
+        ? value.toISOString()
+        : String(value);
   if (typeof value === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   if (/[",\r\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
   return s;

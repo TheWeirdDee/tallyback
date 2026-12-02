@@ -1,7 +1,16 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { usePathname } from "next/navigation";
 import { createSiweMessage } from "viem/siwe";
 import { api, ApiError } from "./api";
 
@@ -22,7 +31,11 @@ interface Ctx {
   loading: boolean;
   workspace: Workspace | null;
   setWorkspaceId(id: string): void;
-  signIn(args: { address: `0x${string}`; chainId: number; signMessage(message: string): Promise<`0x${string}`> }): Promise<void>;
+  signIn(args: {
+    address: `0x${string}`;
+    chainId: number;
+    signMessage(message: string): Promise<`0x${string}`>;
+  }): Promise<void>;
   signOut(): Promise<void>;
   refresh(): Promise<void>;
 }
@@ -40,8 +53,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Public pages (checkout, receipts, docs, proof) never need the session, so they do not ask for it.
+  const pathname = usePathname();
+  const needsSession = pathname.startsWith("/app") || pathname.startsWith("/connect");
   const q = useQuery({
     queryKey: ["me"],
+    enabled: needsSession,
     queryFn: async () => {
       try {
         return (await api<Me>("GET", "/me")).data;
@@ -55,7 +72,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   const me = q.data ?? null;
-  const workspace = useMemo(() => me?.workspaces.find((w) => w.id === wsId) ?? me?.workspaces[0] ?? null, [me, wsId]);
+  const workspace = useMemo(
+    () => me?.workspaces.find((w) => w.id === wsId) ?? me?.workspaces[0] ?? null,
+    [me, wsId],
+  );
 
   const setWorkspaceId = useCallback((id: string) => {
     setWsId(id);

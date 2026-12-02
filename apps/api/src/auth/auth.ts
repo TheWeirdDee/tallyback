@@ -3,14 +3,7 @@ import type { FastifyRequest } from "fastify";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { recoverMessageAddress, type Hex } from "viem";
 import { parseSiweMessage, validateSiweMessage } from "viem/siwe";
-import {
-  apiKeys,
-  authNonces,
-  sessions,
-  users,
-  workspaces,
-  type Db,
-} from "@tallyback/database";
+import { apiKeys, authNonces, sessions, users, workspaces, type Db } from "@tallyback/database";
 import { LASNA_ID, PAYMENT_CHAINS } from "@tallyback/shared";
 import { randomToken, safeEqual, sha256Hex } from "@tallyback/shared/node";
 import { badRequest, forbidden, notFound, unauthorized } from "../lib/errors";
@@ -28,7 +21,12 @@ export type AuthContext =
   | { kind: "session"; userId: string; wallet: string; sessionHash: string; csrfHash: string }
   | { kind: "apikey"; keyId: string; workspaceId: string; scopes: string[] };
 
-export const API_KEY_SCOPES = ["invoices:read", "invoices:write", "payments:read", "analytics:read"] as const;
+export const API_KEY_SCOPES = [
+  "invoices:read",
+  "invoices:write",
+  "payments:read",
+  "analytics:read",
+] as const;
 
 export class AuthService {
   constructor(
@@ -65,7 +63,14 @@ export class AuthService {
     message: string,
     signature: Hex,
     previousToken: string | undefined,
-  ): Promise<{ token: string; csrfToken: string; wallet: string; userId: string; expiresAt: Date; created: boolean }> {
+  ): Promise<{
+    token: string;
+    csrfToken: string;
+    wallet: string;
+    userId: string;
+    expiresAt: Date;
+    created: boolean;
+  }> {
     let parsed;
     try {
       parsed = parseSiweMessage(message);
@@ -75,7 +80,8 @@ export class AuthService {
     if (!parsed.address || !parsed.nonce || !parsed.chainId || !parsed.uri) {
       throw badRequest("The sign-in message is incomplete");
     }
-    if (!ALLOWED_SIWE_CHAINS.includes(parsed.chainId)) throw badRequest("Unsupported network for sign-in");
+    if (!ALLOWED_SIWE_CHAINS.includes(parsed.chainId))
+      throw badRequest("Unsupported network for sign-in");
     const now = this.now();
     const valid = validateSiweMessage({
       message: parsed,
@@ -96,7 +102,8 @@ export class AuthService {
     } catch {
       throw unauthorized("The signature is not valid");
     }
-    if (recovered.toLowerCase() !== parsed.address.toLowerCase()) throw unauthorized("The signature does not match the account");
+    if (recovered.toLowerCase() !== parsed.address.toLowerCase())
+      throw unauthorized("The signature does not match the account");
 
     // Atomic one-time consumption: only the first caller can flip consumed_at.
     const consumed = await this.db
@@ -111,7 +118,8 @@ export class AuthService {
         ),
       )
       .returning({ hash: authNonces.hash });
-    if (consumed.length === 0) throw unauthorized("The sign-in request expired or was already used");
+    if (consumed.length === 0)
+      throw unauthorized("The sign-in request expired or was already used");
 
     const wallet = parsed.address.toLowerCase();
     let created = false;
@@ -122,15 +130,22 @@ export class AuthService {
         .values({ wallet, siweChainId: BigInt(parsed.chainId) })
         .onConflictDoNothing()
         .returning();
-      user = ins[0] ?? (await this.db.select().from(users).where(eq(users.wallet, wallet)).limit(1))[0]!;
+      user =
+        ins[0] ?? (await this.db.select().from(users).where(eq(users.wallet, wallet)).limit(1))[0]!;
       created = ins.length > 0;
     } else {
-      await this.db.update(users).set({ lastSeenAt: now, siweChainId: BigInt(parsed.chainId) }).where(eq(users.id, user.id));
+      await this.db
+        .update(users)
+        .set({ lastSeenAt: now, siweChainId: BigInt(parsed.chainId) })
+        .where(eq(users.id, user.id));
     }
 
     // Session rotation: a previous session cookie never survives a new sign-in.
     if (previousToken) {
-      await this.db.update(sessions).set({ revokedAt: now }).where(eq(sessions.tokenHash, sha256Hex(previousToken)));
+      await this.db
+        .update(sessions)
+        .set({ revokedAt: now })
+        .where(eq(sessions.tokenHash, sha256Hex(previousToken)));
     }
     const token = randomToken(256);
     const csrfToken = randomToken(128);
@@ -150,12 +165,17 @@ export class AuthService {
 
   async revoke(token: string | undefined): Promise<void> {
     if (!token) return;
-    await this.db.update(sessions).set({ revokedAt: this.now() }).where(eq(sessions.tokenHash, sha256Hex(token)));
+    await this.db
+      .update(sessions)
+      .set({ revokedAt: this.now() })
+      .where(eq(sessions.tokenHash, sha256Hex(token)));
   }
 
   /* ------------------------------------------------------------------------------ resolution */
 
-  private async sessionFrom(token: string): Promise<Extract<AuthContext, { kind: "session" }> | null> {
+  private async sessionFrom(
+    token: string,
+  ): Promise<Extract<AuthContext, { kind: "session" }> | null> {
     const h = sha256Hex(token);
     const rows = await this.db
       .select({ s: sessions, u: users })
@@ -169,16 +189,27 @@ export class AuthService {
     // Sliding idle expiry, capped by the absolute lifetime; written at most once a minute.
     if (now.getTime() - r.s.lastSeenAt.getTime() > 60_000) {
       const next = new Date(Math.min(now.getTime() + IDLE_MS, r.s.absoluteExpiresAt.getTime()));
-      await this.db.update(sessions).set({ lastSeenAt: now, expiresAt: next }).where(eq(sessions.tokenHash, h));
+      await this.db
+        .update(sessions)
+        .set({ lastSeenAt: now, expiresAt: next })
+        .where(eq(sessions.tokenHash, h));
     }
-    return { kind: "session", userId: r.u.id, wallet: r.u.wallet, sessionHash: h, csrfHash: r.s.csrfHash };
+    return {
+      kind: "session",
+      userId: r.u.id,
+      wallet: r.u.wallet,
+      sessionHash: h,
+      csrfHash: r.s.csrfHash,
+    };
   }
 
   private async apiKeyFrom(bearer: string): Promise<AuthContext | null> {
     const m = /^tbk_([A-Za-z0-9_-]{8})_([A-Za-z0-9_-]{32,})$/.exec(bearer);
     if (!m) return null;
     const prefix = `tbk_${m[1]}`;
-    const row = (await this.db.select().from(apiKeys).where(eq(apiKeys.keyPrefix, prefix)).limit(1))[0];
+    const row = (
+      await this.db.select().from(apiKeys).where(eq(apiKeys.keyPrefix, prefix)).limit(1)
+    )[0];
     if (!row || row.revokedAt) return null;
     if (row.expiresAt && row.expiresAt <= this.now()) return null;
     if (!safeEqual(sha256Hex(m[2]!), row.secretHash)) return null;
@@ -199,7 +230,8 @@ export class AuthService {
 
     const header = req.headers.authorization;
     const bearer = header?.startsWith("Bearer ") ? header.slice(7).trim() : null;
-    const cookie = (req as FastifyRequest & { cookies?: Record<string, string | undefined> }).cookies?.[SESSION_COOKIE];
+    const cookie = (req as FastifyRequest & { cookies?: Record<string, string | undefined> })
+      .cookies?.[SESSION_COOKIE];
     const mutating = method !== "GET";
 
     let auth: AuthContext | null = null;
@@ -220,11 +252,16 @@ export class AuthService {
       return { auth, workspaceId: null };
     }
     if (mode === "owner") {
-      if (auth.kind !== "session") throw forbidden("Only the workspace owner's wallet session can do this");
+      if (auth.kind !== "session")
+        throw forbidden("Only the workspace owner's wallet session can do this");
       const wid = params.wid;
       if (!wid) throw notFound();
       await this.assertOwner(auth.userId, wid);
-      await this.limiter.hit(`ws:${wid}:mut`, LIMITS.workspaceMutation.limit, LIMITS.workspaceMutation.window);
+      await this.limiter.hit(
+        `ws:${wid}:mut`,
+        LIMITS.workspaceMutation.limit,
+        LIMITS.workspaceMutation.window,
+      );
       return { auth, workspaceId: wid };
     }
 
@@ -236,25 +273,38 @@ export class AuthService {
       // A key reaches only its own workspace; anything else looks like a missing resource.
       if (auth.workspaceId !== wid) throw notFound();
       const need = mode.scope ?? (mode.workspace === "write" ? "invoices:write" : "invoices:read");
-      const ok = auth.scopes.includes(need) || (mode.workspace === "read" && need === "invoices:read" && auth.scopes.includes("invoices:write"));
+      const ok =
+        auth.scopes.includes(need) ||
+        (mode.workspace === "read" &&
+          need === "invoices:read" &&
+          auth.scopes.includes("invoices:write"));
       if (!ok) throw forbidden(`This API key lacks the ${need} scope`);
     }
-    if (mutating) await this.limiter.hit(`ws:${wid}:mut`, LIMITS.workspaceMutation.limit, LIMITS.workspaceMutation.window);
+    if (mutating)
+      await this.limiter.hit(
+        `ws:${wid}:mut`,
+        LIMITS.workspaceMutation.limit,
+        LIMITS.workspaceMutation.window,
+      );
     return { auth, workspaceId: wid };
   }
 
   private async assertOwner(userId: string, workspaceId: string): Promise<void> {
     if (!/^[0-9a-f-]{36}$/i.test(workspaceId)) throw notFound();
-    const w = await this.db.select({ id: workspaces.id }).from(workspaces).where(and(eq(workspaces.id, workspaceId), eq(workspaces.ownerId, userId))).limit(1);
+    const w = await this.db
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(and(eq(workspaces.id, workspaceId), eq(workspaces.ownerId, userId)))
+      .limit(1);
     if (w.length === 0) throw notFound();
   }
 
   private checkCsrf(req: FastifyRequest, auth: Extract<AuthContext, { kind: "session" }>): void {
     const origin = req.headers.origin;
-    if (!origin || origin !== new URL(this.env.WEB_ORIGIN).origin) throw forbidden("Request origin is not allowed");
+    if (!origin || origin !== new URL(this.env.WEB_ORIGIN).origin)
+      throw forbidden("Request origin is not allowed");
     const token = req.headers["x-csrf-token"];
-    if (typeof token !== "string" || !safeEqual(sha256Hex(token), auth.csrfHash)) throw forbidden("Missing or invalid CSRF token");
+    if (typeof token !== "string" || !safeEqual(sha256Hex(token), auth.csrfHash))
+      throw forbidden("Missing or invalid CSRF token");
   }
-
 }
-

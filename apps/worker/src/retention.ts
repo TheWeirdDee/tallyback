@@ -1,5 +1,12 @@
 import { and, lt, or, isNotNull } from "drizzle-orm";
-import { authNonces, healthSnapshots, idempotencyKeys, sessions, webhookDeliveries, type Db } from "@tallyback/database";
+import {
+  authNonces,
+  healthSnapshots,
+  idempotencyKeys,
+  sessions,
+  webhookDeliveries,
+  type Db,
+} from "@tallyback/database";
 
 export const RETENTION = {
   /** Webhook delivery attempts are kept for 30 days. */
@@ -27,15 +34,41 @@ export async function pruneExpired(db: Db, now: Date): Promise<PruneResult> {
   const del = async (p: Promise<unknown[]>) => (await p).length;
   const credCutoff = ago(RETENTION.expiredCredentialMs);
   return {
-    webhookDeliveries: await del(db.delete(webhookDeliveries).where(lt(webhookDeliveries.attemptedAt, ago(RETENTION.webhookDeliveriesMs))).returning({ w: webhookDeliveries.webhookId })),
-    healthSnapshots: await del(db.delete(healthSnapshots).where(lt(healthSnapshots.sampledAt, ago(RETENTION.healthSamplesMs))).returning({ i: healthSnapshots.id })),
-    idempotencyKeys: await del(db.delete(idempotencyKeys).where(lt(idempotencyKeys.expiresAt, credCutoff)).returning({ k: idempotencyKeys.key })),
+    webhookDeliveries: await del(
+      db
+        .delete(webhookDeliveries)
+        .where(lt(webhookDeliveries.attemptedAt, ago(RETENTION.webhookDeliveriesMs)))
+        .returning({ w: webhookDeliveries.webhookId }),
+    ),
+    healthSnapshots: await del(
+      db
+        .delete(healthSnapshots)
+        .where(lt(healthSnapshots.sampledAt, ago(RETENTION.healthSamplesMs)))
+        .returning({ i: healthSnapshots.id }),
+    ),
+    idempotencyKeys: await del(
+      db
+        .delete(idempotencyKeys)
+        .where(lt(idempotencyKeys.expiresAt, credCutoff))
+        .returning({ k: idempotencyKeys.key }),
+    ),
     sessions: await del(
       db
         .delete(sessions)
-        .where(or(lt(sessions.expiresAt, credCutoff), lt(sessions.absoluteExpiresAt, credCutoff), and(isNotNull(sessions.revokedAt), lt(sessions.revokedAt, credCutoff))))
+        .where(
+          or(
+            lt(sessions.expiresAt, credCutoff),
+            lt(sessions.absoluteExpiresAt, credCutoff),
+            and(isNotNull(sessions.revokedAt), lt(sessions.revokedAt, credCutoff)),
+          ),
+        )
         .returning({ t: sessions.tokenHash }),
     ),
-    authNonces: await del(db.delete(authNonces).where(lt(authNonces.expiresAt, credCutoff)).returning({ h: authNonces.hash })),
+    authNonces: await del(
+      db
+        .delete(authNonces)
+        .where(lt(authNonces.expiresAt, credCutoff))
+        .returning({ h: authNonces.hash }),
+    ),
   };
 }

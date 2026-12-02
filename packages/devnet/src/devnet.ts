@@ -44,6 +44,23 @@ export interface DevAccounts {
   payerB: HDAccount;
   payerC: HDAccount;
   relayer: HDAccount;
+  /** A second merchant wallet, so browser tests can start from an empty workspace. */
+  merchant2: HDAccount;
+}
+
+/** The public Anvil test accounts. Test-only: these keys are published and never used on a live chain. */
+export function devAccounts(): DevAccounts {
+  const mk = (i: number) => mnemonicToAccount(ANVIL_MNEMONIC, { addressIndex: i });
+  return {
+    deployer: mk(0),
+    operator: mk(1),
+    merchant: mk(2),
+    payerA: mk(3),
+    payerB: mk(4),
+    payerC: mk(5),
+    relayer: mk(6),
+    merchant2: mk(7),
+  };
 }
 
 export interface Devnet {
@@ -74,8 +91,13 @@ function viemChain(id: number, name: string, rpc: string, symbol: string) {
   });
 }
 
-async function makeChain(chainId: number, name: string, symbol: string): Promise<DevChain> {
-  const anvil = await startAnvil(chainId);
+async function makeChain(
+  chainId: number,
+  name: string,
+  symbol: string,
+  port?: number,
+): Promise<DevChain> {
+  const anvil = await startAnvil(chainId, port);
   const chain = viemChain(chainId, name, anvil.rpc, symbol);
   const transport = http(anvil.rpc, { retryCount: 0 });
   return {
@@ -102,19 +124,37 @@ export async function setCode(c: DevChain, address: Address, code: Hex): Promise
   await rpc(c, "anvil_setCode", [address, code]);
 }
 
-export async function setStorage(c: DevChain, address: Address, slot: Hex, value: Hex): Promise<void> {
+export async function setStorage(
+  c: DevChain,
+  address: Address,
+  slot: Hex,
+  value: Hex,
+): Promise<void> {
   await rpc(c, "anvil_setStorageAt", [address, slot, value]);
 }
 
 function head(): string {
   try {
-    return execSync("git rev-parse HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    return execSync("git rev-parse HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
   } catch {
     return "0".repeat(40);
   }
 }
 
+/** Fixed RPC ports, for stacks whose web build needs to know the endpoints ahead of time. */
+export interface DevPorts {
+  base: number;
+  unichain: number;
+  lasna: number;
+}
+
 export interface DevnetOptions {
+  ports?: DevPorts;
+  /** Per-day registration cap on the coordinator. The public testnet deployment uses a small cap. */
+  maxRegistrationsPerDay?: number;
+  maxActiveInvoices?: number;
   /** Minimum invoice duration enforced by the coordinator. The public testnet uses 600. */
   minDurationSeconds?: number;
   cron?: "cron10" | "cron100" | "cron1000";
@@ -135,23 +175,14 @@ export interface DevChains {
 }
 
 /** Three Anvil chains with the USDC, callback proxy and system doubles at the real addresses. No product contracts. */
-export async function startDevChains(): Promise<DevChains> {
+export async function startDevChains(ports?: DevPorts): Promise<DevChains> {
   const [base, unichain, lasna] = await Promise.all([
-    makeChain(BASE_SEPOLIA_ID, "Base Sepolia (dev harness)", "ETH"),
-    makeChain(UNICHAIN_SEPOLIA_ID, "Unichain Sepolia (dev harness)", "ETH"),
-    makeChain(LASNA_ID, "Reactive Lasna (dev harness)", "lREACT"),
+    makeChain(BASE_SEPOLIA_ID, "Base Sepolia (dev harness)", "ETH", ports?.base),
+    makeChain(UNICHAIN_SEPOLIA_ID, "Unichain Sepolia (dev harness)", "ETH", ports?.unichain),
+    makeChain(LASNA_ID, "Reactive Lasna (dev harness)", "lREACT", ports?.lasna),
   ]);
 
-  const mk = (i: number) => mnemonicToAccount(ANVIL_MNEMONIC, { addressIndex: i });
-  const accounts: DevAccounts = {
-    deployer: mk(0),
-    operator: mk(1),
-    merchant: mk(2),
-    payerA: mk(3),
-    payerB: mk(4),
-    payerC: mk(5),
-    relayer: mk(6),
-  };
+  const accounts = devAccounts();
 
   const send = async (c: DevChain, hash: Hex) => {
     const r = await c.pub.waitForTransactionReceipt({ hash });
@@ -183,19 +214,26 @@ export async function startDevChains(): Promise<DevChains> {
     const code = (await c.pub.getCode({ address: tmp.address }))!;
     await setCode(c, def.usdc, code);
     for (const slot of ["0x3", "0x4"] as const) {
-      const v = (await rpc<Hex>(c, "eth_getStorageAt", [tmp.address, slot, "latest"]));
+      const v = await rpc<Hex>(c, "eth_getStorageAt", [tmp.address, slot, "latest"]);
       await setStorage(c, def.usdc, `0x${slot.slice(2).padStart(64, "0")}` as Hex, v);
     }
     await setCode(c, def.callbackProxy, proxyArt.deployedBytecode);
   }
   await setCode(lasna, LASNA.systemContract, systemArt.deployedBytecode);
-  return { base, unichain, lasna, accounts, stopAll: () => Promise.all([base, unichain, lasna].map((c) => c.anvil.stop())).then(() => undefined) };
+  return {
+    base,
+    unichain,
+    lasna,
+    accounts,
+    stopAll: () =>
+      Promise.all([base, unichain, lasna].map((c) => c.anvil.stop())).then(() => undefined),
+  };
 }
 
 export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
   const minDuration = opts.minDurationSeconds ?? 60;
   const cron = opts.cron ?? "cron10";
-  const { base, unichain, lasna, accounts } = await startDevChains();
+  const { base, unichain, lasna, accounts } = await startDevChains(opts.ports);
   const send = async (c: DevChain, hash: Hex) => {
     const r = await c.pub.waitForTransactionReceipt({ hash });
     if (r.status !== "success") throw new Error(`tx reverted: ${hash}`);
@@ -225,8 +263,8 @@ export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
       unichainChainId: BigInt(UNICHAIN_SEPOLIA_ID),
       minDuration: BigInt(minDuration),
       maxDuration: BigInt(30 * 86400),
-      maxActiveInvoices: 100,
-      maxRegistrationsPerDay: 10,
+      maxActiveInvoices: opts.maxActiveInvoices ?? 100,
+      maxRegistrationsPerDay: opts.maxRegistrationsPerDay ?? 10,
       cronTopic: BigInt(cronTopic),
     },
   ]);
@@ -265,7 +303,8 @@ export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
   });
   const freezeReceipt = await send(lasna, freezeTx);
 
-  const codeHash = async (c: DevChain, a: Address) => keccak256((await c.pub.getCode({ address: a }))!);
+  const codeHash = async (c: DevChain, a: Address) =>
+    keccak256((await c.pub.getCode({ address: a }))!);
   const verification = {
     status: "unverified" as const,
     verifier: null,
@@ -273,7 +312,10 @@ export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
     checkedAt: NOW(),
     note: "Isolated dev harness; no explorer.",
   };
-  const contractRecord = async (c: DevChain, d: { address: Address; receipt: { transactionHash: Hex; blockNumber: bigint; blockHash: Hex } }) => ({
+  const contractRecord = async (
+    c: DevChain,
+    d: { address: Address; receipt: { transactionHash: Hex; blockNumber: bigint; blockHash: Hex } },
+  ) => ({
     address: d.address,
     deployTx: d.receipt.transactionHash,
     deployBlock: Number(d.receipt.blockNumber),
@@ -285,7 +327,10 @@ export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
   const chainRecord = async (
     c: DevChain,
     def: (typeof PAYMENT_CHAINS)[number],
-    esc: { address: Address; receipt: { transactionHash: Hex; blockNumber: bigint; blockHash: Hex } },
+    esc: {
+      address: Address;
+      receipt: { transactionHash: Hex; blockNumber: bigint; blockHash: Hex };
+    },
   ) => ({
     chainId: def.id as number,
     name: `${def.name} (dev harness)`,
@@ -298,7 +343,14 @@ export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
     limits: { maxLiabilityRaw: maxLiability.toString(), maxDepositsPerInvoice: 20 },
   });
 
-  const gas = { prepare: 300_000, open: 250_000, close: 250_000, release: 350_000, refund: 350_000, pauseIntake: 200_000 };
+  const gas = {
+    prepare: 300_000,
+    open: 250_000,
+    close: 250_000,
+    release: 350_000,
+    refund: 350_000,
+    pauseIntake: 200_000,
+  };
   const manifest = parseManifest({
     schemaVersion: 1,
     kind: "isolated-test",
@@ -326,8 +378,8 @@ export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
       limits: {
         minDurationSeconds: minDuration,
         maxDurationSeconds: 30 * 86400,
-        maxActiveInvoices: 100,
-        maxRegistrationsPerDay: 10,
+        maxActiveInvoices: opts.maxActiveInvoices ?? 100,
+        maxRegistrationsPerDay: opts.maxRegistrationsPerDay ?? 10,
       },
     },
     base: await chainRecord(base, PAYMENT_CHAINS[0], escBase),

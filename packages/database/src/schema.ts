@@ -52,7 +52,9 @@ export const workspaces = pgTable(
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     /** Validated defaults for future drafts only (recipients, expiry). Never alters registered invoices. */
-    defaults: jsonb("defaults").notNull().default(sql`'{}'::jsonb`),
+    defaults: jsonb("defaults")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -127,7 +129,10 @@ export const invoices = pgTable(
     /** AES-256-GCM ciphertext of optional customer details (name, email). Never on chain. */
     customerEnc: text("customer_enc"),
     note: text("note"),
-    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    tags: text("tags")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** DRAFT until a registration is observed on chain, then REGISTERED. */
     lifecycle: text("lifecycle").notNull().default("DRAFT"),
     registrationTx: text("registration_tx"),
@@ -555,7 +560,9 @@ export const evidenceRuns = pgTable(
     conditions: jsonb("conditions").notNull(),
     links: jsonb("links").notNull(),
     measurements: jsonb("measurements").notNull(),
-    failures: jsonb("failures").notNull().default(sql`'[]'::jsonb`),
+    failures: jsonb("failures")
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     record: jsonb("record").notNull(),
     importedAt: ts("imported_at").notNull().defaultNow(),
   },
@@ -571,7 +578,9 @@ export const auditEvents = pgTable(
     action: text("action").notNull(),
     resource: text("resource"),
     requestId: text("request_id"),
-    metadata: jsonb("metadata").notNull().default(sql`'{}'::jsonb`),
+    metadata: jsonb("metadata")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [index("audit_workspace_time_idx").on(t.workspaceId, t.createdAt)],

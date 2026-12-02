@@ -17,7 +17,14 @@ export function utc(iso: string | Date | null | undefined): string {
 export function relative(iso: string): string {
   const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
   const abs = Math.abs(s);
-  const u = abs < 60 ? [abs, "second"] : abs < 3600 ? [Math.round(abs / 60), "minute"] : abs < 86400 ? [Math.round(abs / 3600), "hour"] : [Math.round(abs / 86400), "day"];
+  const u =
+    abs < 60
+      ? [abs, "second"]
+      : abs < 3600
+        ? [Math.round(abs / 60), "minute"]
+        : abs < 86400
+          ? [Math.round(abs / 3600), "hour"]
+          : [Math.round(abs / 86400), "day"];
   const txt = `${u[0]} ${u[1]}${u[0] === 1 ? "" : "s"}`;
   return s >= 0 ? `${txt} ago` : `in ${txt}`;
 }

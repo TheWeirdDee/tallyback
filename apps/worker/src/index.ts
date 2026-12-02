@@ -16,7 +16,10 @@ const worker = await startWorker({
   pollMs: env.INDEXER_POLL_MS,
   logRange: env.INDEXER_LOG_RANGE,
   encryptionKey: env.DATA_ENCRYPTION_KEY,
-  urlPolicy: { allowPrivateNetworks: env.WEBHOOK_ALLOW_PRIVATE_NETWORKS, allowInsecure: env.WEBHOOK_ALLOW_PRIVATE_NETWORKS },
+  urlPolicy: {
+    allowPrivateNetworks: env.WEBHOOK_ALLOW_PRIVATE_NETWORKS,
+    allowInsecure: env.WEBHOOK_ALLOW_PRIVATE_NETWORKS,
+  },
   webhookTimeoutMs: env.WEBHOOK_TIMEOUT_MS,
   log,
 });

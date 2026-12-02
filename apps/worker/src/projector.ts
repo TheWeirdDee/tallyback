@@ -111,7 +111,12 @@ export async function projectInvoice(
 
   await db.transaction(async (tx) => {
     const inv = (
-      await tx.select().from(invoices).where(eq(invoices.onchainId, invoiceId)).for("update").limit(1)
+      await tx
+        .select()
+        .from(invoices)
+        .where(eq(invoices.onchainId, invoiceId))
+        .for("update")
+        .limit(1)
     )[0];
 
     // Deposits: upsert current, remove those no longer canonical (reorg).
@@ -119,7 +124,9 @@ export async function projectInvoice(
     if (depIds.length > 0) {
       await tx
         .delete(deposits)
-        .where(and(eq(deposits.invoiceOnchainId, invoiceId), notInArray(deposits.depositId, depIds)));
+        .where(
+          and(eq(deposits.invoiceOnchainId, invoiceId), notInArray(deposits.depositId, depIds)),
+        );
     } else {
       await tx.delete(deposits).where(eq(deposits.invoiceOnchainId, invoiceId));
     }
@@ -178,9 +185,13 @@ export async function projectInvoice(
         payloadHash: o.payloadHash,
         version: o.version,
         expectedAmountRaw: financial
-          ? (o.kind === OpKind.Release ? dep?.releaseAmountRaw : dep?.refundAmountRaw)?.toString() ?? null
+          ? ((o.kind === OpKind.Release
+              ? dep?.releaseAmountRaw
+              : dep?.refundAmountRaw
+            )?.toString() ?? null)
           : null,
-        expectedRecipient: financial && dep ? (o.kind === OpKind.Refund ? dep.payer.toLowerCase() : null) : null,
+        expectedRecipient:
+          financial && dep ? (o.kind === OpKind.Refund ? dep.payer.toLowerCase() : null) : null,
         state: o.state,
         attempts: o.attempts,
         createdTx: o.createdTx,
@@ -241,7 +252,10 @@ export async function projectInvoice(
         if (op.state === OpState.Superseded) return "SUPERSEDED";
         return op.state === OpState.Requested ? "REQUESTED" : "PENDING";
       };
-      const chains = await tx.select().from(invoiceChains).where(eq(invoiceChains.invoiceId, inv.id));
+      const chains = await tx
+        .select()
+        .from(invoiceChains)
+        .where(eq(invoiceChains.invoiceId, inv.id));
       for (const c of chains) {
         const cid = Number(c.chainId);
         await tx
@@ -292,7 +306,12 @@ export async function projectInvoice(
         const priors = await tx
           .select()
           .from(outbox)
-          .where(and(eq(outbox.type, "invoice.settled"), sql`${outbox.sourceRefs}->>'invoiceId' = ${invoiceId}`));
+          .where(
+            and(
+              eq(outbox.type, "invoice.settled"),
+              sql`${outbox.sourceRefs}->>'invoiceId' = ${invoiceId}`,
+            ),
+          );
         for (const prior of priors) {
           if (currentIds.has(prior.eventId)) continue;
           const reviewId = `inv:${invoiceId}:settlement_review:${prior.eventId}`;
@@ -306,7 +325,8 @@ export async function projectInvoice(
               payload: {
                 invoiceId,
                 status: "UNDER_REVIEW",
-                reason: "The settlement evidence is no longer canonical. Fetch the invoice for its current state.",
+                reason:
+                  "The settlement evidence is no longer canonical. Fetch the invoice for its current state.",
               },
             })
             .onConflictDoNothing()
@@ -318,7 +338,10 @@ export async function projectInvoice(
               .where(and(eq(webhooks.workspaceId, inv.workspaceId), eq(webhooks.active, true)));
             for (const h of hooks) {
               if (h.events.includes("invoice.settlement_review") || h.events.includes("*")) {
-                await tx.insert(webhookTargets).values({ webhookId: h.id, eventId: reviewId }).onConflictDoNothing();
+                await tx
+                  .insert(webhookTargets)
+                  .values({ webhookId: h.id, eventId: reviewId })
+                  .onConflictDoNothing();
               }
             }
           }
@@ -337,9 +360,13 @@ export async function drainDirty(deps: ProjectorDeps, limit = 100): Promise<numb
     await projectInvoice(deps, r.invoiceOnchainId as Hex);
     await deps.db
       .delete(projectionDirty)
-      .where(and(eq(projectionDirty.invoiceOnchainId, r.invoiceOnchainId), sql`${projectionDirty.markedAt} <= ${r.markedAt}`));
+      .where(
+        and(
+          eq(projectionDirty.invoiceOnchainId, r.invoiceOnchainId),
+          sql`${projectionDirty.markedAt} <= ${r.markedAt}`,
+        ),
+      );
     n++;
   }
   return n;
 }
-

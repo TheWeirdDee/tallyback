@@ -2,9 +2,17 @@ import type { Metadata } from "next";
 import { PublicShell } from "../../../../../components/site";
 import { Receipt } from "./receipt";
 
-export const metadata: Metadata = { title: "Receipt", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = {
+  title: "Receipt",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+};
 
-export default async function ReceiptPage({ params }: { params: Promise<{ publicId: string; depositId: string }> }) {
+export default async function ReceiptPage({
+  params,
+}: {
+  params: Promise<{ publicId: string; depositId: string }>;
+}) {
   const { publicId, depositId } = await params;
   return (
     <PublicShell>

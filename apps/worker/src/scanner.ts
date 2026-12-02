@@ -81,18 +81,29 @@ export async function scanOnce(ctx: ScanContext): Promise<ScanResult> {
       // Adaptive range: providers reject large ranges or too many results.
       span = span / 2n;
       to = from + span - 1n;
-      log.warn({ chainId: spec.chainId, span: span.toString() }, "shrinking log range after RPC error");
+      log.warn(
+        { chainId: spec.chainId, span: span.toString() },
+        "shrinking log range after RPC error",
+      );
     }
   }
 
   const endBlock = await client.getBlock({ blockNumber: to });
   const blockInfo = new Map<bigint, { hash: Hex; parent: Hex; ts: Date }>();
-  blockInfo.set(to, { hash: endBlock.hash, parent: endBlock.parentHash, ts: new Date(Number(endBlock.timestamp) * 1000) });
+  blockInfo.set(to, {
+    hash: endBlock.hash,
+    parent: endBlock.parentHash,
+    ts: new Date(Number(endBlock.timestamp) * 1000),
+  });
   for (const l of logs) {
     const bn = l.blockNumber!;
     if (!blockInfo.has(bn)) {
       const b = await client.getBlock({ blockNumber: bn });
-      blockInfo.set(bn, { hash: b.hash, parent: b.parentHash, ts: new Date(Number(b.timestamp) * 1000) });
+      blockInfo.set(bn, {
+        hash: b.hash,
+        parent: b.parentHash,
+        ts: new Date(Number(b.timestamp) * 1000),
+      });
     }
   }
 
@@ -155,7 +166,12 @@ export async function scanOnce(ctx: ScanContext): Promise<ScanResult> {
         .insert(chainEvents)
         .values(chunk)
         .onConflictDoUpdate({
-          target: [chainEvents.chainId, chainEvents.blockHash, chainEvents.txHash, chainEvents.logIndex],
+          target: [
+            chainEvents.chainId,
+            chainEvents.blockHash,
+            chainEvents.txHash,
+            chainEvents.logIndex,
+          ],
           // A previously orphaned event that reappears on the canonical chain is canonical again.
           set: { canonical: true },
         });
@@ -175,7 +191,11 @@ export async function scanOnce(ctx: ScanContext): Promise<ScanResult> {
         })
         .onConflictDoUpdate({
           target: [scannedBlocks.chainId, scannedBlocks.blockNumber],
-          set: { blockHash: bi.hash.toLowerCase(), parentHash: bi.parent.toLowerCase(), blockTimestamp: bi.ts },
+          set: {
+            blockHash: bi.hash.toLowerCase(),
+            parentHash: bi.parent.toLowerCase(),
+            blockTimestamp: bi.ts,
+          },
         });
     }
     await tx
@@ -188,12 +208,21 @@ export async function scanOnce(ctx: ScanContext): Promise<ScanResult> {
       })
       .onConflictDoUpdate({
         target: [checkpoints.chainId, checkpoints.stream],
-        set: { lastScannedBlock: to, lastScannedHash: endBlock.hash.toLowerCase(), updatedAt: new Date() },
+        set: {
+          lastScannedBlock: to,
+          lastScannedHash: endBlock.hash.toLowerCase(),
+          updatedAt: new Date(),
+        },
       });
     if (to > KEEP_BLOCKS) {
       await tx
         .delete(scannedBlocks)
-        .where(and(eq(scannedBlocks.chainId, BigInt(spec.chainId)), sql`${scannedBlocks.blockNumber} < ${to - KEEP_BLOCKS}`));
+        .where(
+          and(
+            eq(scannedBlocks.chainId, BigInt(spec.chainId)),
+            sql`${scannedBlocks.blockNumber} < ${to - KEEP_BLOCKS}`,
+          ),
+        );
     }
   });
 
@@ -205,12 +234,21 @@ export async function scanOnce(ctx: ScanContext): Promise<ScanResult> {
  * non-canonical, rewinds the checkpoint and flags the affected invoices for projection. Nothing is
  * deleted: orphaned events stay as evidence and a conflict row records what happened.
  */
-async function handleReorg(ctx: ScanContext, streamName: string, lastScanned: bigint): Promise<void> {
+async function handleReorg(
+  ctx: ScanContext,
+  streamName: string,
+  lastScanned: bigint,
+): Promise<void> {
   const { db, client, spec, log } = ctx;
   const stored = await db
     .select()
     .from(scannedBlocks)
-    .where(and(eq(scannedBlocks.chainId, BigInt(spec.chainId)), sql`${scannedBlocks.blockNumber} <= ${lastScanned}`))
+    .where(
+      and(
+        eq(scannedBlocks.chainId, BigInt(spec.chainId)),
+        sql`${scannedBlocks.blockNumber} <= ${lastScanned}`,
+      ),
+    )
     .orderBy(sql`${scannedBlocks.blockNumber} desc`)
     .limit(512);
 
@@ -225,7 +263,10 @@ async function handleReorg(ctx: ScanContext, streamName: string, lastScanned: bi
       break;
     }
   }
-  log.warn({ chainId: spec.chainId, from: lastScanned.toString(), ancestor: ancestor.toString() }, "reorg detected, rewinding");
+  log.warn(
+    { chainId: spec.chainId, from: lastScanned.toString(), ancestor: ancestor.toString() },
+    "reorg detected, rewinding",
+  );
 
   await db.transaction(async (tx) => {
     const affected = await tx
@@ -239,7 +280,11 @@ async function handleReorg(ctx: ScanContext, streamName: string, lastScanned: bi
           eq(chainEvents.canonical, true),
         ),
       )
-      .returning({ inv: chainEvents.invoiceOnchainId, tx: chainEvents.txHash, block: chainEvents.blockNumber });
+      .returning({
+        inv: chainEvents.invoiceOnchainId,
+        tx: chainEvents.txHash,
+        block: chainEvents.blockNumber,
+      });
     const invs = new Set(affected.map((a) => a.inv).filter((x): x is string => !!x));
     for (const id of invs) {
       await tx.insert(projectionDirty).values({ invoiceOnchainId: id }).onConflictDoNothing();
@@ -250,16 +295,28 @@ async function handleReorg(ctx: ScanContext, streamName: string, lastScanned: bi
           chainId: spec.chainId,
           rewoundFromBlock: lastScanned.toString(),
           commonAncestor: ancestor.toString(),
-          orphanedEvents: affected.filter((a) => a.inv === id).map((a) => ({ tx: a.tx, block: a.block.toString() })),
+          orphanedEvents: affected
+            .filter((a) => a.inv === id)
+            .map((a) => ({ tx: a.tx, block: a.block.toString() })),
         },
       });
     }
     await tx
       .delete(scannedBlocks)
-      .where(and(eq(scannedBlocks.chainId, BigInt(spec.chainId)), gt(scannedBlocks.blockNumber, ancestor)));
+      .where(
+        and(
+          eq(scannedBlocks.chainId, BigInt(spec.chainId)),
+          gt(scannedBlocks.blockNumber, ancestor),
+        ),
+      );
     await tx
       .insert(checkpoints)
-      .values({ chainId: BigInt(spec.chainId), stream: streamName, lastScannedBlock: ancestor, lastScannedHash: ancestorHash })
+      .values({
+        chainId: BigInt(spec.chainId),
+        stream: streamName,
+        lastScannedBlock: ancestor,
+        lastScannedHash: ancestorHash,
+      })
       .onConflictDoUpdate({
         target: [checkpoints.chainId, checkpoints.stream],
         set: { lastScannedBlock: ancestor, lastScannedHash: ancestorHash, updatedAt: new Date() },

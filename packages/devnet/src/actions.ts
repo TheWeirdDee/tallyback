@@ -1,11 +1,6 @@
 import { type Address, type Hex, encodePacked, keccak256, toHex } from "viem";
 import { type HDAccount } from "viem/accounts";
-import {
-  PAYMENT_CHAINS,
-  computeInvoiceId,
-  paymentChainById,
-  type Terms,
-} from "@tallyback/shared";
+import { PAYMENT_CHAINS, computeInvoiceId, paymentChainById, type Terms } from "@tallyback/shared";
 import { artifacts } from "./artifacts";
 import type { Devnet } from "./devnet";
 
@@ -110,7 +105,12 @@ export async function approveAndDeposit(
 
 export function buildTerms(
   dn: Devnet,
-  args: { amountRaw: bigint; durationSeconds?: number; chainMask?: number; recipients?: { base: Address; unichain: Address } },
+  args: {
+    amountRaw: bigint;
+    durationSeconds?: number;
+    chainMask?: number;
+    recipients?: { base: Address; unichain: Address };
+  },
 ): Terms {
   const mask = args.chainMask ?? 3;
   const rec = args.recipients ?? {

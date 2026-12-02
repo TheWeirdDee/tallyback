@@ -48,7 +48,12 @@ describe("deposit display status", () => {
     expect(depositDisplayStatus(d)).toBe("ACCEPTED_SETTLING");
     expect(depositDisplayStatus({ ...d, releaseApplied: true })).toBe("SETTLED");
     expect(
-      depositDisplayStatus({ ...d, releaseApplied: true, refundAmountRaw: 5n, refundApplied: false }),
+      depositDisplayStatus({
+        ...d,
+        releaseApplied: true,
+        refundAmountRaw: 5n,
+        refundApplied: false,
+      }),
     ).toBe("SETTLED_EXCESS_PENDING");
     expect(depositDisplayStatus({ ...d, decision: 2, reason: 2 })).toBe("REFUND_AUTHORIZED");
     expect(depositDisplayStatus({ ...d, decision: 2, reason: 2, refundApplied: true })).toBe(

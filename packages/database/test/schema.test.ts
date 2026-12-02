@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { createDb, runMigrations, type DbHandle } from "../src";
 
-const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://tallyback:tallyback@localhost:5432/tallyback";
+const ADMIN_URL =
+  process.env.TEST_DATABASE_URL ?? "postgres://tallyback:tallyback@localhost:5432/tallyback";
 
 let h: DbHandle;
 let dbName: string;
@@ -70,9 +71,10 @@ describe("constraints enforce protocol rules", () => {
   it("stores uint256 exactly and rejects negatives", async () => {
     const wallet = "0x" + "a".repeat(40);
     const u = await q("insert into users (wallet) values ($1) returning id", [wallet]);
-    const w = await q("insert into workspaces (owner_id,name,slug) values ($1,'W','w-1') returning id", [
-      u.rows[0].id,
-    ]);
+    const w = await q(
+      "insert into workspaces (owner_id,name,slug) values ($1,'W','w-1') returning id",
+      [u.rows[0].id],
+    );
     const max = (2n ** 256n - 1n).toString();
     await q(
       `insert into invoices (workspace_id,public_id,merchant,salt,amount_raw,expires_at,chain_mask,metadata_hash,terms_json,reference,title)
@@ -91,12 +93,12 @@ describe("constraints enforce protocol rules", () => {
   });
 
   it("requires lowercase wallets and unique ones", async () => {
-    await expect(q("insert into users (wallet) values ($1)", ["0x" + "A".repeat(40)])).rejects.toThrow(
-      /users_wallet_fmt/,
-    );
-    await expect(q("insert into users (wallet) values ($1)", ["0x" + "a".repeat(40)])).rejects.toThrow(
-      /users_wallet_uq/,
-    );
+    await expect(
+      q("insert into users (wallet) values ($1)", ["0x" + "A".repeat(40)]),
+    ).rejects.toThrow(/users_wallet_fmt/);
+    await expect(
+      q("insert into users (wallet) values ($1)", ["0x" + "a".repeat(40)]),
+    ).rejects.toThrow(/users_wallet_uq/);
   });
 
   it("rejects an invalid chain mask and duplicate public ids", async () => {
@@ -121,23 +123,52 @@ describe("constraints enforce protocol rules", () => {
 
   it("guards per-deposit conservation and allocation sums", async () => {
     const dep = `0x${"1".repeat(64)}`;
-    const common = [dep, "0x" + "2".repeat(64), 84532, "0x" + "3".repeat(40), "0x" + "4".repeat(40)];
+    const common = [
+      dep,
+      "0x" + "2".repeat(64),
+      84532,
+      "0x" + "3".repeat(40),
+      "0x" + "4".repeat(40),
+    ];
     await q(
       `insert into deposits (deposit_id,invoice_onchain_id,chain_id,escrow,payer,received_raw,deposited_at,source_tx,source_block,source_log_index)
        values ($1,$2,$3,$4,$5,100,now(),'0xaa',1,0)`,
       common,
     );
     await expect(
-      q("update deposits set released_confirmed_raw=60, refunded_confirmed_raw=50 where deposit_id=$1", [dep]),
+      q(
+        "update deposits set released_confirmed_raw=60, refunded_confirmed_raw=50 where deposit_id=$1",
+        [dep],
+      ),
     ).rejects.toThrow(/deposits_conservation/);
     await expect(
-      q("update deposits set decision=1, release_amount_raw=60, refund_amount_raw=30 where deposit_id=$1", [dep]),
+      q(
+        "update deposits set decision=1, release_amount_raw=60, refund_amount_raw=30 where deposit_id=$1",
+        [dep],
+      ),
     ).rejects.toThrow(/deposits_alloc_sum/);
-    await q("update deposits set decision=1, release_amount_raw=60, refund_amount_raw=40 where deposit_id=$1", [dep]);
+    await q(
+      "update deposits set decision=1, release_amount_raw=60, refund_amount_raw=40 where deposit_id=$1",
+      [dep],
+    );
   });
 
   it("uses the same event only once (provenance key)", async () => {
-    const vals = [84532, "0xb1", "0xt1", 0, "0xc", "0xt0", "[]", "0x", 1, "coordinator", "InvoiceRegistered", "{}", "v1"];
+    const vals = [
+      84532,
+      "0xb1",
+      "0xt1",
+      0,
+      "0xc",
+      "0xt0",
+      "[]",
+      "0x",
+      1,
+      "coordinator",
+      "InvoiceRegistered",
+      "{}",
+      "v1",
+    ];
     const insert = `insert into chain_events (chain_id,block_hash,tx_hash,log_index,contract,topic0,topics,data,block_number,block_timestamp,stream,kind,decoded,abi_version)
       values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,now(),$10,$11,$12::jsonb,$13)`;
     await q(insert, vals);

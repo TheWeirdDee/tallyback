@@ -15,7 +15,9 @@ export interface ImportResult {
 export async function importEvidence(db: Db, dir: string): Promise<ImportResult> {
   const result: ImportResult = { imported: [], rejected: [] };
   if (!existsSync(dir)) return result;
-  for (const f of readdirSync(dir).filter((x) => x.endsWith(".json")).sort()) {
+  for (const f of readdirSync(dir)
+    .filter((x) => x.endsWith(".json"))
+    .sort()) {
     try {
       const run = evidenceRunSchema.parse(JSON.parse(readFileSync(join(dir, f), "utf8")));
       await db
@@ -36,11 +38,21 @@ export async function importEvidence(db: Db, dir: string): Promise<ImportResult>
         })
         .onConflictDoUpdate({
           target: evidenceRuns.runId,
-          set: { status: run.status, endedAt: run.endedAt ? new Date(run.endedAt) : null, conditions: { ...run.conditions, kind: run.kind }, measurements: run.measurements, failures: run.failures, record: run },
+          set: {
+            status: run.status,
+            endedAt: run.endedAt ? new Date(run.endedAt) : null,
+            conditions: { ...run.conditions, kind: run.kind },
+            measurements: run.measurements,
+            failures: run.failures,
+            record: run,
+          },
         });
       result.imported.push(run.runId);
     } catch (e) {
-      result.rejected.push({ file: f, reason: e instanceof Error ? e.message.slice(0, 300) : "invalid" });
+      result.rejected.push({
+        file: f,
+        reason: e instanceof Error ? e.message.slice(0, 300) : "invalid",
+      });
     }
   }
   return result;

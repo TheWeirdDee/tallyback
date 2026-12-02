@@ -1,13 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, lte, or, isNull, sql } from "drizzle-orm";
 import { Agent, request } from "undici";
-import {
-  outbox,
-  webhookDeliveries,
-  webhookTargets,
-  webhooks,
-  type Db,
-} from "@tallyback/database";
+import { outbox, webhookDeliveries, webhookTargets, webhooks, type Db } from "@tallyback/database";
 import {
   SIGNATURE_HEADER,
   UnsafeUrlError,
@@ -42,7 +36,14 @@ export function nextDelaySeconds(failedAttempts: number, random = Math.random): 
 }
 
 /** Canonical request body. Field order is fixed so a redelivery carries identical bytes. */
-export function buildBody(ev: { eventId: string; type: string; schemaVersion: number; createdAt: Date; workspaceId: string; payload: unknown }): string {
+export function buildBody(ev: {
+  eventId: string;
+  type: string;
+  schemaVersion: number;
+  createdAt: Date;
+  workspaceId: string;
+  payload: unknown;
+}): string {
   return JSON.stringify({
     id: ev.eventId,
     type: ev.type,
@@ -78,7 +79,8 @@ async function postOnce(
     connect: {
       lookup: (_host, opts, cb) => {
         const entry = { address: target.address, family: target.family };
-        if ((opts as { all?: boolean }).all) (cb as unknown as (e: null, a: unknown[]) => void)(null, [entry]);
+        if ((opts as { all?: boolean }).all)
+          (cb as unknown as (e: null, a: unknown[]) => void)(null, [entry]);
         else cb(null, entry.address, entry.family);
       },
       timeout: deps.timeoutMs,
@@ -108,13 +110,24 @@ async function postOnce(
     const ok = code >= 200 && code < 300;
     return {
       statusCode: code,
-      category: ok ? null : code >= 500 ? "http_5xx" : code >= 300 && code < 400 ? "redirect_not_followed" : "http_4xx",
+      category: ok
+        ? null
+        : code >= 500
+          ? "http_5xx"
+          : code >= 300 && code < 400
+            ? "redirect_not_followed"
+            : "http_4xx",
       digest: hash.digest("hex"),
       ok,
     };
   } catch (e) {
     const msg = e instanceof Error ? `${e.name} ${e.message}`.toLowerCase() : "";
-    const category = msg.includes("timeout") || msg.includes("abort") ? "timeout" : msg.includes("certificate") || msg.includes("tls") ? "tls" : "connection";
+    const category =
+      msg.includes("timeout") || msg.includes("abort")
+        ? "timeout"
+        : msg.includes("certificate") || msg.includes("tls")
+          ? "tls"
+          : "connection";
     return { statusCode: null, category, digest: null, ok: false };
   } finally {
     await agent.close().catch(() => undefined);
@@ -142,7 +155,9 @@ export async function dispatchDue(deps: DispatcherDeps, batch = 10): Promise<num
       await tx
         .update(webhookTargets)
         .set({ lockedUntil: new Date(now.getTime() + LEASE_SECONDS * 1000) })
-        .where(and(eq(webhookTargets.webhookId, t.webhookId), eq(webhookTargets.eventId, t.eventId)));
+        .where(
+          and(eq(webhookTargets.webhookId, t.webhookId), eq(webhookTargets.eventId, t.eventId)),
+        );
     }
     return due;
   });
@@ -150,14 +165,20 @@ export async function dispatchDue(deps: DispatcherDeps, batch = 10): Promise<num
   let attempts = 0;
   for (const t of leased) {
     attempts++;
-    const hook = (await deps.db.select().from(webhooks).where(eq(webhooks.id, t.webhookId)).limit(1))[0];
-    const ev = (await deps.db.select().from(outbox).where(eq(outbox.eventId, t.eventId)).limit(1))[0];
+    const hook = (
+      await deps.db.select().from(webhooks).where(eq(webhooks.id, t.webhookId)).limit(1)
+    )[0];
+    const ev = (
+      await deps.db.select().from(outbox).where(eq(outbox.eventId, t.eventId)).limit(1)
+    )[0];
     const key = { webhookId: t.webhookId, eventId: t.eventId };
     if (!hook || !hook.active || !ev) {
       await deps.db
         .update(webhookTargets)
         .set({ status: "DROPPED", lockedUntil: null })
-        .where(and(eq(webhookTargets.webhookId, key.webhookId), eq(webhookTargets.eventId, key.eventId)));
+        .where(
+          and(eq(webhookTargets.webhookId, key.webhookId), eq(webhookTargets.eventId, key.eventId)),
+        );
       continue;
     }
     const body = buildBody(ev);
@@ -166,7 +187,12 @@ export async function dispatchDue(deps: DispatcherDeps, batch = 10): Promise<num
     const prior = await deps.db
       .select({ max: sql<number>`coalesce(max(${webhookDeliveries.attempt}), 0)` })
       .from(webhookDeliveries)
-      .where(and(eq(webhookDeliveries.webhookId, key.webhookId), eq(webhookDeliveries.eventId, key.eventId)));
+      .where(
+        and(
+          eq(webhookDeliveries.webhookId, key.webhookId),
+          eq(webhookDeliveries.eventId, key.eventId),
+        ),
+      );
     const attemptNo = Number(prior[0]?.max ?? 0) + 1;
     const requestId = randomUUID();
     const outcome = await postOnce(deps, hook.url, body, {
@@ -201,15 +227,32 @@ export async function dispatchDue(deps: DispatcherDeps, batch = 10): Promise<num
             ? { status: "DELIVERED", attempts: failures, deliveredAt: now, lockedUntil: null }
             : delay === null
               ? { status: "FAILED", attempts: failures, lockedUntil: null }
-              : { status: "PENDING", attempts: failures, nextAttemptAt: nextAt!, lockedUntil: null },
+              : {
+                  status: "PENDING",
+                  attempts: failures,
+                  nextAttemptAt: nextAt!,
+                  lockedUntil: null,
+                },
         )
-        .where(and(eq(webhookTargets.webhookId, key.webhookId), eq(webhookTargets.eventId, key.eventId)));
+        .where(
+          and(eq(webhookTargets.webhookId, key.webhookId), eq(webhookTargets.eventId, key.eventId)),
+        );
       if (outcome.ok) {
-        await tx.update(webhooks).set({ lastVerifiedAt: now }).where(eq(webhooks.id, key.webhookId));
+        await tx
+          .update(webhooks)
+          .set({ lastVerifiedAt: now })
+          .where(eq(webhooks.id, key.webhookId));
       }
     });
     deps.log.info(
-      { webhookId: key.webhookId, eventId: key.eventId, attempt: attemptNo, ok: outcome.ok, status: outcome.statusCode, category: outcome.category },
+      {
+        webhookId: key.webhookId,
+        eventId: key.eventId,
+        attempt: attemptNo,
+        ok: outcome.ok,
+        status: outcome.statusCode,
+        category: outcome.category,
+      },
       "webhook attempt",
     );
   }

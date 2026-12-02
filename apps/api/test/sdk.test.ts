@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TallybackApiError, createTallyback, newIdempotencyKey, signWebhook, verifyWebhook } from "@tallyback/sdk";
+import {
+  TallybackApiError,
+  createTallyback,
+  newIdempotencyKey,
+  signWebhook,
+  verifyWebhook,
+} from "@tallyback/sdk";
 import { BASE_SEPOLIA_ID, UNICHAIN_SEPOLIA_ID } from "@tallyback/shared";
 import { api, login, startStack, type Stack } from "./harness";
 
@@ -13,7 +19,10 @@ beforeAll(async () => {
   const call = api(s);
   const sess = await login(s, s.dn.accounts.merchant);
   workspaceId = sess.workspaceId;
-  const created = await call("POST", `/workspaces/${workspaceId}/keys`, { session: sess, body: { name: "sdk", scopes: ["invoices:read", "invoices:write", "payments:read"] } });
+  const created = await call("POST", `/workspaces/${workspaceId}/keys`, {
+    session: sess,
+    body: { name: "sdk", scopes: ["invoices:read", "invoices:write", "payments:read"] },
+  });
   apiKey = (created.json!.data as { secret: string }).secret;
   baseUrl = await s.built.app.listen({ port: 0, host: "127.0.0.1" });
 }, 120_000);
@@ -25,7 +34,10 @@ const input = () => ({
   amountRaw: "5000000",
   expiresAt: new Date(Date.now() + 3 * 3_600_000).toISOString(),
   acceptedChains: [BASE_SEPOLIA_ID, UNICHAIN_SEPOLIA_ID],
-  recipients: { [BASE_SEPOLIA_ID]: "0x00000000000000000000000000000000000c0c01", [UNICHAIN_SEPOLIA_ID]: "0x00000000000000000000000000000000000c0c02" },
+  recipients: {
+    [BASE_SEPOLIA_ID]: "0x00000000000000000000000000000000000c0c01",
+    [UNICHAIN_SEPOLIA_ID]: "0x00000000000000000000000000000000000c0c02",
+  },
 });
 
 describe("typed SDK against the live API", () => {
@@ -48,11 +60,13 @@ describe("typed SDK against the live API", () => {
 
   it("surfaces API errors as typed exceptions with field errors and request ids", async () => {
     const tb = createTallyback({ baseUrl, apiKey });
-    await expect(tb.createDraft(workspaceId, { ...input(), amountRaw: "1" })).rejects.toMatchObject({
-      name: "TallybackApiError",
-      status: 422,
-      code: "invalid_terms",
-    });
+    await expect(tb.createDraft(workspaceId, { ...input(), amountRaw: "1" })).rejects.toMatchObject(
+      {
+        name: "TallybackApiError",
+        status: 422,
+        code: "invalid_terms",
+      },
+    );
     try {
       await tb.createDraft(workspaceId, { ...input(), amountRaw: "1" });
     } catch (e) {
@@ -67,8 +81,15 @@ describe("typed SDK against the live API", () => {
   it("verifies signed webhooks and rejects tampering and stale deliveries", () => {
     const body = JSON.stringify({ id: "evt", type: "invoice.settled" });
     const header = signWebhook("whsec_x", body, 1_700_000_000);
-    expect(verifyWebhook("whsec_x", body, header, { nowSeconds: 1_700_000_010 })).toEqual({ ok: true });
-    expect(verifyWebhook("whsec_x", body + "x", header, { nowSeconds: 1_700_000_010 }).ok).toBe(false);
-    expect(verifyWebhook("whsec_x", body, header, { nowSeconds: 1_700_001_000 })).toEqual({ ok: false, reason: "stale" });
+    expect(verifyWebhook("whsec_x", body, header, { nowSeconds: 1_700_000_010 })).toEqual({
+      ok: true,
+    });
+    expect(verifyWebhook("whsec_x", body + "x", header, { nowSeconds: 1_700_000_010 }).ok).toBe(
+      false,
+    );
+    expect(verifyWebhook("whsec_x", body, header, { nowSeconds: 1_700_001_000 })).toEqual({
+      ok: false,
+      reason: "stale",
+    });
   });
 });

@@ -29,16 +29,33 @@ import { explorerRef } from "../lib/invoice-view";
 import { encryptSecret, randomToken } from "@tallyback/shared/node";
 import type { FastifyInstance } from "fastify";
 import type { AppContext } from "../context";
-import { cancelCalldata, coordinatorAddress, readOnchainInvoice, registrationCalldata } from "../lib/chain";
+import {
+  cancelCalldata,
+  coordinatorAddress,
+  readOnchainInvoice,
+  registrationCalldata,
+} from "../lib/chain";
 import { decodeCursor, encodeCursor } from "../lib/cursor";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/errors";
 import { parseIdempotencyKey, requestHash, withIdempotency } from "../lib/idempotency";
-import { buildInvoiceViews, getInvoiceRow, invoiceViewSchema, itemSchema, type InvoiceView } from "../lib/invoice-view";
+import {
+  buildInvoiceViews,
+  getInvoiceRow,
+  invoiceViewSchema,
+  itemSchema,
+} from "../lib/invoice-view";
 import { renderDocument, type PdfLine } from "../lib/pdf";
 import { defineRoute } from "../lib/route";
 import { addressSchema, hash32, isoDate, pagination, rawAmount, uuid, wid } from "../lib/schemas";
 
-const IDEMPOTENCY_HEADER = [{ name: "Idempotency-Key", required: true, description: "8 to 128 printable ASCII characters. Repeating a request with the same key returns the original draft." }];
+const IDEMPOTENCY_HEADER = [
+  {
+    name: "Idempotency-Key",
+    required: true,
+    description:
+      "8 to 128 printable ASCII characters. Repeating a request with the same key returns the original draft.",
+  },
+];
 
 const createBody = z.object({
   reference: z.string().trim().min(1).max(64),
@@ -48,13 +65,23 @@ const createBody = z.object({
   acceptedChains: z.array(z.number().int()).min(1).max(2),
   recipients: z.record(z.string(), addressSchema),
   items: z.array(itemSchema).max(50).optional(),
-  customer: z.object({ name: z.string().trim().max(120).optional(), email: z.string().email().max(254).optional() }).optional(),
+  customer: z
+    .object({
+      name: z.string().trim().max(120).optional(),
+      email: z.string().email().max(254).optional(),
+    })
+    .optional(),
   note: z.string().max(1000).optional(),
   merchantDisplayName: z.string().trim().max(80).optional(),
   tags: z.array(z.string().trim().min(1).max(32)).max(10).optional(),
 });
 
-const registrationTx = z.object({ chainId: z.literal(LASNA_ID), to: addressSchema, data: z.string(), value: z.literal("0") });
+const registrationTx = z.object({
+  chainId: z.literal(LASNA_ID),
+  to: addressSchema,
+  data: z.string(),
+  value: z.literal("0"),
+});
 const draftResponse = z.object({
   id: uuid,
   publicId: z.string(),
@@ -82,7 +109,13 @@ interface ValidatedTerms {
   chainMask: number;
   baseRecipient: Address;
   unichainRecipient: Address;
-  items: { ordinal: number; label: string; quantity: string; unitAmountRaw: string; lineAmountRaw: string }[];
+  items: {
+    ordinal: number;
+    label: string;
+    quantity: string;
+    unitAmountRaw: string;
+    lineAmountRaw: string;
+  }[];
 }
 
 const ZERO = "0x0000000000000000000000000000000000000000" as const;
@@ -92,7 +125,8 @@ export function validateDraft(app: AppContext, d: DraftInput, now: Date): Valida
   const errors: Record<string, string> = {};
   const amount = parseRaw(d.amountRaw);
   if (amount === null || !isValidInvoiceAmount(amount)) {
-    errors.amountRaw = "Enter a USDC amount from 1 to 100,000 with no more than six decimal places.";
+    errors.amountRaw =
+      "Enter a USDC amount from 1 to 100,000 with no more than six decimal places.";
   }
   const lim = app.manifest.lasna.limits;
   const expiry = new Date(d.expiresAt);
@@ -103,7 +137,10 @@ export function validateDraft(app: AppContext, d: DraftInput, now: Date): Valida
     errors.expiresAt = "Choose an expiry within 30 days.";
   }
   const chains = [...new Set(d.acceptedChains)];
-  if (chains.length !== d.acceptedChains.length || chains.some((c) => !PAYMENT_CHAINS.some((p) => p.id === c))) {
+  if (
+    chains.length !== d.acceptedChains.length ||
+    chains.some((c) => !PAYMENT_CHAINS.some((p) => p.id === c))
+  ) {
     errors.acceptedChains = "Choose Base Sepolia, Unichain Sepolia or both.";
   }
   const reserved = new Set(
@@ -128,7 +165,8 @@ export function validateDraft(app: AppContext, d: DraftInput, now: Date): Valida
     else uni = r as Address;
   }
   for (const k of Object.keys(d.recipients)) {
-    if (!chains.includes(Number(k))) errors[`recipients.${k}`] = "This network is not selected for the invoice.";
+    if (!chains.includes(Number(k)))
+      errors[`recipients.${k}`] = "This network is not selected for the invoice.";
   }
 
   const items: ValidatedTerms["items"] = [];
@@ -137,26 +175,51 @@ export function validateDraft(app: AppContext, d: DraftInput, now: Date): Valida
     d.items.forEach((it, i) => {
       const unit = parseRaw(it.unitAmountRaw);
       const line = unit === null ? null : lineAmountRaw(it.quantity, unit);
-      if (line === null) errors[`items.${i}`] = "Each line must be an exact amount in USDC base units.";
+      if (line === null)
+        errors[`items.${i}`] = "Each line must be an exact amount in USDC base units.";
       else {
         sum += line;
-        items.push({ ordinal: i, label: it.label, quantity: it.quantity, unitAmountRaw: it.unitAmountRaw, lineAmountRaw: line.toString() });
+        items.push({
+          ordinal: i,
+          label: it.label,
+          quantity: it.quantity,
+          unitAmountRaw: it.unitAmountRaw,
+          lineAmountRaw: line.toString(),
+        });
       }
     });
     if (amount !== null && sum !== amount && !errors.items) {
       errors.items = `Line items total ${formatUsdc(sum)} USDC but the invoice amount is ${formatUsdc(amount)} USDC.`;
     }
   }
-  if (Object.keys(errors).length > 0) throw unprocessable("invalid_terms", "The invoice terms are not valid.", errors);
-  return { amount: amount!, expiresAt: expiry, chainMask: chainMaskOf(chains), baseRecipient: base, unichainRecipient: uni, items };
+  if (Object.keys(errors).length > 0)
+    throw unprocessable("invalid_terms", "The invoice terms are not valid.", errors);
+  return {
+    amount: amount!,
+    expiresAt: expiry,
+    chainMask: chainMaskOf(chains),
+    baseRecipient: base,
+    unichainRecipient: uni,
+    items,
+  };
 }
 
-function termsJsonOf(args: { reference: string; title: string; merchantDisplayName?: string | null; items: ValidatedTerms["items"]; nonce: string }) {
+function termsJsonOf(args: {
+  reference: string;
+  title: string;
+  merchantDisplayName?: string | null;
+  items: ValidatedTerms["items"];
+  nonce: string;
+}) {
   return {
     reference: args.reference,
     title: args.title,
     merchantDisplayName: args.merchantDisplayName ?? null,
-    items: args.items.map((i) => ({ label: i.label, quantity: i.quantity, unitAmountRaw: i.unitAmountRaw })),
+    items: args.items.map((i) => ({
+      label: i.label,
+      quantity: i.quantity,
+      unitAmountRaw: i.unitAmountRaw,
+    })),
     nonce: args.nonce,
   };
 }
@@ -210,18 +273,50 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
       const merchant = await ownerWallet(c, workspaceId!);
       const result = await withIdempotency(
         c.db.db,
-        { workspaceId: workspaceId!, key, method: "POST", path, hash: requestHash("POST", path, body) },
+        {
+          workspaceId: workspaceId!,
+          key,
+          method: "POST",
+          path,
+          hash: requestHash("POST", path, body),
+        },
         async (tx) => {
           const v = validateDraft(c, body, c.now());
-          const salt = (`0x${Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex")}`) as Hex;
+          const salt =
+            `0x${Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex")}` as Hex;
           const nonce = randomToken(128);
-          const termsJson = termsJsonOf({ reference: body.reference, title: body.title, merchantDisplayName: body.merchantDisplayName, items: v.items, nonce });
+          const termsJson = termsJsonOf({
+            reference: body.reference,
+            title: body.title,
+            merchantDisplayName: body.merchantDisplayName,
+            items: v.items,
+            nonce,
+          });
           const mh = metadataHash(termsJson);
-          const invoiceId = computeInvoiceId({ coordinator: coordinatorAddress(c.manifest), merchant, salt });
-          const terms = { merchant, salt, amount: v.amount, expiresAt: BigInt(Math.floor(v.expiresAt.getTime() / 1000)), chainMask: v.chainMask, baseRecipient: v.baseRecipient, unichainRecipient: v.unichainRecipient, metadataHash: mh };
+          const invoiceId = computeInvoiceId({
+            coordinator: coordinatorAddress(c.manifest),
+            merchant,
+            salt,
+          });
+          const terms = {
+            merchant,
+            salt,
+            amount: v.amount,
+            expiresAt: BigInt(Math.floor(v.expiresAt.getTime() / 1000)),
+            chainMask: v.chainMask,
+            baseRecipient: v.baseRecipient,
+            unichainRecipient: v.unichainRecipient,
+            metadataHash: mh,
+          };
           const termsHash = computeTermsHash(invoiceId, terms, registryOf(c.manifest));
           const publicId = randomToken(192);
-          const dup = await tx.select({ id: invoices.id }).from(invoices).where(and(eq(invoices.workspaceId, workspaceId!), eq(invoices.reference, body.reference))).limit(1);
+          const dup = await tx
+            .select({ id: invoices.id })
+            .from(invoices)
+            .where(
+              and(eq(invoices.workspaceId, workspaceId!), eq(invoices.reference, body.reference)),
+            )
+            .limit(1);
           const [row] = await tx
             .insert(invoices)
             .values({
@@ -235,19 +330,31 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
               expiresAt: v.expiresAt,
               chainMask: v.chainMask,
               recipientBase: v.baseRecipient === ZERO ? null : v.baseRecipient.toLowerCase(),
-              recipientUnichain: v.unichainRecipient === ZERO ? null : v.unichainRecipient.toLowerCase(),
+              recipientUnichain:
+                v.unichainRecipient === ZERO ? null : v.unichainRecipient.toLowerCase(),
               metadataHash: mh,
               termsJson,
               reference: body.reference,
               title: body.title,
               merchantDisplayName: body.merchantDisplayName ?? null,
-              customerEnc: body.customer ? encryptSecret(JSON.stringify(body.customer), c.env.DATA_ENCRYPTION_KEY) : null,
+              customerEnc: body.customer
+                ? encryptSecret(JSON.stringify(body.customer), c.env.DATA_ENCRYPTION_KEY)
+                : null,
               note: body.note ?? null,
               tags: body.tags ?? [],
             })
             .returning();
           if (v.items.length > 0) {
-            await tx.insert(invoiceItems).values(v.items.map((i) => ({ invoiceId: row!.id, ordinal: i.ordinal, label: i.label, quantity: i.quantity, unitAmountRaw: i.unitAmountRaw, lineAmountRaw: i.lineAmountRaw })));
+            await tx.insert(invoiceItems).values(
+              v.items.map((i) => ({
+                invoiceId: row!.id,
+                ordinal: i.ordinal,
+                label: i.label,
+                quantity: i.quantity,
+                unitAmountRaw: i.unitAmountRaw,
+                lineAmountRaw: i.lineAmountRaw,
+              })),
+            );
           }
           for (const chain of PAYMENT_CHAINS) {
             if (!(v.chainMask & (1 << chain.index))) continue;
@@ -267,7 +374,12 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
             invoiceId,
             termsHash,
             status: "DRAFT" as const,
-            registrationTransaction: { chainId: LASNA_ID, to: coordinatorAddress(c.manifest), data: registrationCalldata(terms), value: "0" as const },
+            registrationTransaction: {
+              chainId: LASNA_ID,
+              to: coordinatorAddress(c.manifest),
+              data: registrationCalldata(terms),
+              value: "0" as const,
+            },
             warnings,
           };
           return { status: 201, body: body2, resourceId: row!.id };
@@ -286,7 +398,9 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
     auth: { workspace: "read" },
     params: wid,
     query: pagination.extend({
-      status: z.enum(["DRAFT", "ACTIVATING", "OPEN", "SETTLING", "PAID", "EXPIRED", "CANCELLED"]).optional(),
+      status: z
+        .enum(["DRAFT", "ACTIVATING", "OPEN", "SETTLING", "PAID", "EXPIRED", "CANCELLED"])
+        .optional(),
       chain: z.coerce.number().int().optional(),
       search: z.string().trim().max(100).optional(),
       from: isoDate.optional(),
@@ -304,15 +418,30 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
       }
       if (query.search) {
         const s = query.search.replace(/[%_\\]/g, (m) => `\\${m}`);
-        conds.push(or(ilike(invoices.reference, `%${s}%`), ilike(invoices.title, `%${s}%`), ilike(invoices.onchainId, `${s.toLowerCase()}%`))!);
+        conds.push(
+          or(
+            ilike(invoices.reference, `%${s}%`),
+            ilike(invoices.title, `%${s}%`),
+            ilike(invoices.onchainId, `${s.toLowerCase()}%`),
+          )!,
+        );
       }
       if (query.from) conds.push(gte(invoices.createdAt, new Date(query.from)));
       if (query.to) conds.push(lte(invoices.createdAt, new Date(query.to)));
-      if (cur) conds.push(sql`(${invoices.createdAt}, ${invoices.id}) < (${new Date(cur.t)}, ${cur.id})`);
-      const rows = await c.db.db.select().from(invoices).where(and(...conds)).orderBy(desc(invoices.createdAt), desc(invoices.id)).limit(query.limit + 1);
+      if (cur)
+        conds.push(sql`(${invoices.createdAt}, ${invoices.id}) < (${new Date(cur.t)}, ${cur.id})`);
+      const rows = await c.db.db
+        .select()
+        .from(invoices)
+        .where(and(...conds))
+        .orderBy(desc(invoices.createdAt), desc(invoices.id))
+        .limit(query.limit + 1);
       const page = rows.slice(0, query.limit);
       const last = page[page.length - 1];
-      const next = rows.length > query.limit && last ? encodeCursor(c.env.SESSION_SECRET, { t: last.createdAt.toISOString(), id: last.id }) : undefined;
+      const next =
+        rows.length > query.limit && last
+          ? encodeCursor(c.env.SESSION_SECRET, { t: last.createdAt.toISOString(), id: last.id })
+          : undefined;
       const views = await buildInvoiceViews(c.db.db, c.env, page, c.now());
       return { data: views, meta: { nextCursor: next, asOf: c.now().toISOString() } };
     },
@@ -353,14 +482,37 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
       recipients: z.record(z.string(), addressSchema).optional(),
       items: z.array(itemSchema).max(50).optional(),
     }),
-    response: z.object({ invoice: invoiceViewSchema, registrationTransaction: registrationTx.nullable() }),
+    response: z.object({
+      invoice: invoiceViewSchema,
+      registrationTransaction: registrationTx.nullable(),
+    }),
     handler: async ({ app: c, workspaceId, params, body }) => {
       const row = await getInvoiceRow(c.db.db, workspaceId!, params.id);
       if (!row) throw notFound();
-      const financial = ["amountRaw", "expiresAt", "acceptedChains", "recipients", "items", "reference", "title", "merchantDisplayName"].some((k) => (body as Record<string, unknown>)[k] !== undefined);
+      const financial = [
+        "amountRaw",
+        "expiresAt",
+        "acceptedChains",
+        "recipients",
+        "items",
+        "reference",
+        "title",
+        "merchantDisplayName",
+      ].some((k) => (body as Record<string, unknown>)[k] !== undefined);
       if (row.lifecycle === "REGISTERED") {
-        if (financial) throw conflict("terms_immutable", "Payment terms cannot be edited after registration. Create a replacement invoice instead.");
-        await c.db.db.update(invoices).set({ note: body.note === undefined ? row.note : body.note, tags: body.tags ?? row.tags, updatedAt: c.now() }).where(eq(invoices.id, row.id));
+        if (financial)
+          throw conflict(
+            "terms_immutable",
+            "Payment terms cannot be edited after registration. Create a replacement invoice instead.",
+          );
+        await c.db.db
+          .update(invoices)
+          .set({
+            note: body.note === undefined ? row.note : body.note,
+            tags: body.tags ?? row.tags,
+            updatedAt: c.now(),
+          })
+          .where(eq(invoices.id, row.id));
         const fresh = (await getInvoiceRow(c.db.db, workspaceId!, row.id))!;
         const [view] = await buildInvoiceViews(c.db.db, c.env, [fresh], c.now());
         return { status: 200, data: { invoice: view!, registrationTransaction: null } };
@@ -371,18 +523,45 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
         title: body.title ?? row.title,
         amountRaw: body.amountRaw ?? row.amountRaw,
         expiresAt: body.expiresAt ?? row.expiresAt.toISOString(),
-        acceptedChains: body.acceptedChains ?? PAYMENT_CHAINS.filter((p) => row.chainMask & (1 << p.index)).map((p) => p.id),
-        recipients: body.recipients ?? { ...(row.recipientBase ? { [PAYMENT_CHAINS[0].id]: row.recipientBase } : {}), ...(row.recipientUnichain ? { [PAYMENT_CHAINS[1].id]: row.recipientUnichain } : {}) },
-        items: body.items ?? (await c.db.db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, row.id))).map((i) => ({ label: i.label, quantity: i.quantity, unitAmountRaw: i.unitAmountRaw })),
-        merchantDisplayName: body.merchantDisplayName === undefined ? (row.merchantDisplayName ?? undefined) : (body.merchantDisplayName ?? undefined),
+        acceptedChains:
+          body.acceptedChains ??
+          PAYMENT_CHAINS.filter((p) => row.chainMask & (1 << p.index)).map((p) => p.id),
+        recipients: body.recipients ?? {
+          ...(row.recipientBase ? { [PAYMENT_CHAINS[0].id]: row.recipientBase } : {}),
+          ...(row.recipientUnichain ? { [PAYMENT_CHAINS[1].id]: row.recipientUnichain } : {}),
+        },
+        items:
+          body.items ??
+          (await c.db.db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, row.id))).map(
+            (i) => ({ label: i.label, quantity: i.quantity, unitAmountRaw: i.unitAmountRaw }),
+          ),
+        merchantDisplayName:
+          body.merchantDisplayName === undefined
+            ? (row.merchantDisplayName ?? undefined)
+            : (body.merchantDisplayName ?? undefined),
       };
       const v = validateDraft(c, merged, c.now());
       const prevNonce = (row.termsJson as { nonce?: string }).nonce ?? randomToken(128);
-      const termsJson = termsJsonOf({ reference: merged.reference, title: merged.title, merchantDisplayName: merged.merchantDisplayName, items: v.items, nonce: prevNonce });
+      const termsJson = termsJsonOf({
+        reference: merged.reference,
+        title: merged.title,
+        merchantDisplayName: merged.merchantDisplayName,
+        items: v.items,
+        nonce: prevNonce,
+      });
       const mh = metadataHash(termsJson);
       const merchant = row.merchant as Address;
       const invoiceId = row.onchainId as Hex;
-      const terms = { merchant, salt: row.salt as Hex, amount: v.amount, expiresAt: BigInt(Math.floor(v.expiresAt.getTime() / 1000)), chainMask: v.chainMask, baseRecipient: v.baseRecipient, unichainRecipient: v.unichainRecipient, metadataHash: mh };
+      const terms = {
+        merchant,
+        salt: row.salt as Hex,
+        amount: v.amount,
+        expiresAt: BigInt(Math.floor(v.expiresAt.getTime() / 1000)),
+        chainMask: v.chainMask,
+        baseRecipient: v.baseRecipient,
+        unichainRecipient: v.unichainRecipient,
+        metadataHash: mh,
+      };
       const termsHash = computeTermsHash(invoiceId, terms, registryOf(c.manifest));
       await c.db.db.transaction(async (tx) => {
         await tx
@@ -395,7 +574,8 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
             expiresAt: v.expiresAt,
             chainMask: v.chainMask,
             recipientBase: v.baseRecipient === ZERO ? null : v.baseRecipient.toLowerCase(),
-            recipientUnichain: v.unichainRecipient === ZERO ? null : v.unichainRecipient.toLowerCase(),
+            recipientUnichain:
+              v.unichainRecipient === ZERO ? null : v.unichainRecipient.toLowerCase(),
             metadataHash: mh,
             termsJson,
             termsHash,
@@ -405,17 +585,44 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
           })
           .where(eq(invoices.id, row.id));
         await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, row.id));
-        if (v.items.length > 0) await tx.insert(invoiceItems).values(v.items.map((i) => ({ invoiceId: row.id, ordinal: i.ordinal, label: i.label, quantity: i.quantity, unitAmountRaw: i.unitAmountRaw, lineAmountRaw: i.lineAmountRaw })));
+        if (v.items.length > 0)
+          await tx.insert(invoiceItems).values(
+            v.items.map((i) => ({
+              invoiceId: row.id,
+              ordinal: i.ordinal,
+              label: i.label,
+              quantity: i.quantity,
+              unitAmountRaw: i.unitAmountRaw,
+              lineAmountRaw: i.lineAmountRaw,
+            })),
+          );
         await tx.delete(invoiceChains).where(eq(invoiceChains.invoiceId, row.id));
         for (const chain of PAYMENT_CHAINS) {
           if (!(v.chainMask & (1 << chain.index))) continue;
           const mc = chain.index === 0 ? c.manifest.base : c.manifest.unichain;
-          await tx.insert(invoiceChains).values({ invoiceId: row.id, chainId: BigInt(chain.id), escrow: mc.escrow.address.toLowerCase(), token: mc.token.address.toLowerCase(), recipient: (chain.index === 0 ? v.baseRecipient : v.unichainRecipient).toLowerCase() });
+          await tx.insert(invoiceChains).values({
+            invoiceId: row.id,
+            chainId: BigInt(chain.id),
+            escrow: mc.escrow.address.toLowerCase(),
+            token: mc.token.address.toLowerCase(),
+            recipient: (chain.index === 0 ? v.baseRecipient : v.unichainRecipient).toLowerCase(),
+          });
         }
       });
       const fresh = (await getInvoiceRow(c.db.db, workspaceId!, row.id))!;
       const [view] = await buildInvoiceViews(c.db.db, c.env, [fresh], c.now());
-      return { status: 200, data: { invoice: view!, registrationTransaction: { chainId: LASNA_ID, to: coordinatorAddress(c.manifest), data: registrationCalldata(terms), value: "0" as const } } };
+      return {
+        status: 200,
+        data: {
+          invoice: view!,
+          registrationTransaction: {
+            chainId: LASNA_ID,
+            to: coordinatorAddress(c.manifest),
+            data: registrationCalldata(terms),
+            value: "0" as const,
+          },
+        },
+      };
     },
   });
 
@@ -432,16 +639,37 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
     handler: async ({ app: c, workspaceId, params, body }) => {
       const row = await getInvoiceRow(c.db.db, workspaceId!, params.id);
       if (!row) throw notFound();
-      const tx = await c.clients.lasna.getTransaction({ hash: body.txHash as Hex }).catch(() => null);
+      const tx = await c.clients.lasna
+        .getTransaction({ hash: body.txHash as Hex })
+        .catch(() => null);
       let reason: string | null = null;
       if (!tx) reason = "The transaction was not found on Reactive Lasna yet.";
-      else if (tx.to?.toLowerCase() !== coordinatorAddress(c.manifest).toLowerCase()) reason = "The transaction was not sent to the invoice coordinator.";
-      else if (tx.from.toLowerCase() !== row.merchant) reason = "The transaction was not sent by the merchant wallet.";
+      else if (tx.to?.toLowerCase() !== coordinatorAddress(c.manifest).toLowerCase())
+        reason = "The transaction was not sent to the invoice coordinator.";
+      else if (tx.from.toLowerCase() !== row.merchant)
+        reason = "The transaction was not sent by the merchant wallet.";
       else {
         try {
           const dec = decodeFunctionData({ abi: invoiceCoordinatorAbi, data: tx.input });
-          const t = (dec.args as unknown as [{ salt: Hex; amount: bigint; expiresAt: bigint; chainMask: number; metadataHash: Hex }])[0];
-          if (dec.functionName !== "registerInvoice" || t.salt.toLowerCase() !== row.salt.toLowerCase() || t.amount.toString() !== row.amountRaw || t.metadataHash.toLowerCase() !== row.metadataHash.toLowerCase() || Number(t.expiresAt) !== Math.floor(row.expiresAt.getTime() / 1000) || Number(t.chainMask) !== row.chainMask) {
+          const t = (
+            dec.args as unknown as [
+              {
+                salt: Hex;
+                amount: bigint;
+                expiresAt: bigint;
+                chainMask: number;
+                metadataHash: Hex;
+              },
+            ]
+          )[0];
+          if (
+            dec.functionName !== "registerInvoice" ||
+            t.salt.toLowerCase() !== row.salt.toLowerCase() ||
+            t.amount.toString() !== row.amountRaw ||
+            t.metadataHash.toLowerCase() !== row.metadataHash.toLowerCase() ||
+            Number(t.expiresAt) !== Math.floor(row.expiresAt.getTime() / 1000) ||
+            Number(t.chainMask) !== row.chainMask
+          ) {
             reason = "The transaction terms do not match this draft.";
           }
         } catch {
@@ -449,9 +677,16 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
         }
       }
       if (!reason) {
-        await c.db.db.update(invoices).set({ registrationTx: body.txHash.toLowerCase(), updatedAt: c.now() }).where(eq(invoices.id, row.id));
+        await c.db.db
+          .update(invoices)
+          .set({ registrationTx: body.txHash.toLowerCase(), updatedAt: c.now() })
+          .where(eq(invoices.id, row.id));
         // Ask the worker to re-project; the projection, not this hint, decides the state.
-        if (row.onchainId) await c.db.db.insert(projectionDirty).values({ invoiceOnchainId: row.onchainId }).onConflictDoNothing();
+        if (row.onchainId)
+          await c.db.db
+            .insert(projectionDirty)
+            .values({ invoiceOnchainId: row.onchainId })
+            .onConflictDoNothing();
       }
       return { status: 202, data: { verified: reason === null, reason } };
     },
@@ -470,13 +705,21 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
       const row = await getInvoiceRow(c.db.db, workspaceId!, params.id);
       if (!row || !row.onchainId) throw notFound();
       const chain = await readOnchainInvoice(c, row.onchainId as Hex);
-      if (chain.phase === 0) throw conflict("not_registered", "This invoice has not been registered on chain.");
-      if (chain.phase >= 3) throw conflict("not_cancellable", "This invoice can no longer be cancelled.");
+      if (chain.phase === 0)
+        throw conflict("not_registered", "This invoice has not been registered on chain.");
+      if (chain.phase >= 3)
+        throw conflict("not_cancellable", "This invoice can no longer be cancelled.");
       return {
         status: 200,
         data: {
-          transaction: { chainId: LASNA_ID, to: coordinatorAddress(c.manifest), data: cancelCalldata(row.onchainId as Hex), value: "0" as const },
-          warning: "Cancel this unpaid invoice? A payment already accepted by Reactive will still settle.",
+          transaction: {
+            chainId: LASNA_ID,
+            to: coordinatorAddress(c.manifest),
+            data: cancelCalldata(row.onchainId as Hex),
+            value: "0" as const,
+          },
+          warning:
+            "Cancel this unpaid invoice? A payment already accepted by Reactive will still settle.",
         },
       };
     },
@@ -510,7 +753,9 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
       const rows = await c.db.db
         .select()
         .from(chainEvents)
-        .where(and(eq(chainEvents.invoiceOnchainId, row.onchainId), eq(chainEvents.canonical, true)));
+        .where(
+          and(eq(chainEvents.invoiceOnchainId, row.onchainId), eq(chainEvents.canonical, true)),
+        );
       const events: ChainEvent[] = rows.map((r) => ({
         chainId: Number(r.chainId),
         blockNumber: r.blockNumber,
@@ -562,18 +807,42 @@ export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): vo
         ...(v!.merchantDisplayName ? [{ text: `Merchant: ${v!.merchantDisplayName}` }] : []),
         { text: `Expires: ${v!.expiresAt}`, gap: 8 },
         { text: "Receiving wallets (USDC, testnet)", bold: true, gap: 2 },
-        ...v!.chains.map((ch) => ({ text: `${PAYMENT_CHAINS.find((p) => p.id === ch.chainId)?.name}: ${ch.recipient}` })),
+        ...v!.chains.map((ch) => ({
+          text: `${PAYMENT_CHAINS.find((p) => p.id === ch.chainId)?.name}: ${ch.recipient}`,
+        })),
         { text: "", gap: 4 },
-        ...(v!.items.length ? [{ text: "Line items", bold: true, gap: 2 }, ...v!.items.map((i) => ({ text: `${i.quantity} x ${i.label} @ ${formatUsdc(BigInt(i.unitAmountRaw))} = ${formatUsdc(BigInt(i.lineAmountRaw))} USDC` }))] : []),
+        ...(v!.items.length
+          ? [
+              { text: "Line items", bold: true, gap: 2 },
+              ...v!.items.map((i) => ({
+                text: `${i.quantity} x ${i.label} @ ${formatUsdc(BigInt(i.unitAmountRaw))} = ${formatUsdc(BigInt(i.lineAmountRaw))} USDC`,
+              })),
+            ]
+          : []),
         { text: "", gap: 6 },
         { text: `Pay at: ${c.env.WEB_ORIGIN}${v!.publicUrlPath}`, gap: 6 },
         { text: `Invoice id: ${v!.invoiceId ?? "not registered yet"}` },
         { text: `Status as of ${c.now().toISOString()}: ${v!.status}`, gap: 10 },
-        { text: "Testnet only. These tokens have no monetary value. Do not send real funds.", bold: true },
-        { text: "This document is generated from the payment terms and on-chain records; it is not a tax invoice." },
+        {
+          text: "Testnet only. These tokens have no monetary value. Do not send real funds.",
+          bold: true,
+        },
+        {
+          text: "This document is generated from the payment terms and on-chain records; it is not a tax invoice.",
+        },
       ];
-      const bytes = await renderDocument(`Invoice ${v!.reference}`, lines, "TESTNET - NO MONETARY VALUE");
-      reply.header("content-type", "application/pdf").header("content-disposition", `attachment; filename="invoice-${v!.reference.replace(/[^A-Za-z0-9._-]/g, "_")}.pdf"`).send(Buffer.from(bytes));
+      const bytes = await renderDocument(
+        `Invoice ${v!.reference}`,
+        lines,
+        "TESTNET - NO MONETARY VALUE",
+      );
+      reply
+        .header("content-type", "application/pdf")
+        .header(
+          "content-disposition",
+          `attachment; filename="invoice-${v!.reference.replace(/[^A-Za-z0-9._-]/g, "_")}.pdf"`,
+        )
+        .send(Buffer.from(bytes));
       return { data: null, raw: true };
     },
   });

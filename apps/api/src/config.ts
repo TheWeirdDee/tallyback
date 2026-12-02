@@ -15,7 +15,9 @@ export const apiEnv = z.object({
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().optional(),
   SESSION_SECRET: z.string().min(32, "must be at least 32 characters"),
-  DATA_ENCRYPTION_KEY: z.string().regex(/^[0-9a-fA-F]{64}$/, "must be 32 bytes as 64 hex characters"),
+  DATA_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, "must be 32 bytes as 64 hex characters"),
   DEPLOYMENT_MANIFEST: z.string().default("deployments/testnet.json"),
   BASE_RPC_URL: z.string().url().default(PAYMENT_CHAINS[0].publicRpc),
   UNICHAIN_RPC_URL: z.string().url().default(PAYMENT_CHAINS[1].publicRpc),
@@ -38,7 +40,8 @@ export function loadApiEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
   }
   const env = parsed.data;
   if (env.NODE_ENV === "production") {
-    if (env.WEBHOOK_ALLOW_PRIVATE_NETWORKS) throw new Error("WEBHOOK_ALLOW_PRIVATE_NETWORKS is refused in production");
+    if (env.WEBHOOK_ALLOW_PRIVATE_NETWORKS)
+      throw new Error("WEBHOOK_ALLOW_PRIVATE_NETWORKS is refused in production");
     if (!env.API_ORIGIN.startsWith("https://") || !env.WEB_ORIGIN.startsWith("https://")) {
       throw new Error("API_ORIGIN and WEB_ORIGIN must be https in production");
     }

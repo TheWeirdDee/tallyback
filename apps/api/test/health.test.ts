@@ -27,8 +27,12 @@ const escrow = (over: Record<string, unknown> = {}) => ({
 describe("health evaluation never shows green without evidence", () => {
   it("is unknown without a sample, with a stale sample, or when the chain was unreachable", () => {
     expect(evaluateHealth(def, null, now).status).toBe("unknown");
-    expect(evaluateHealth(def, { ...escrow(), at: new Date(now.getTime() - 600_000) }, now).status).toBe("unknown");
-    expect(evaluateHealth(def, { ok: false, at: fresh, data: { error: "timeout" } }, now).status).toBe("unknown");
+    expect(
+      evaluateHealth(def, { ...escrow(), at: new Date(now.getTime() - 600_000) }, now).status,
+    ).toBe("unknown");
+    expect(
+      evaluateHealth(def, { ok: false, at: fresh, data: { error: "timeout" } }, now).status,
+    ).toBe("unknown");
   });
 
   it("is healthy with ample funds, no debt and fresh blocks", () => {
@@ -45,25 +49,68 @@ describe("health evaluation never shows green without evidence", () => {
 
   it("warns below 10 estimated operations and is critical below 3", () => {
     const perOp = (10n ** 9n * 1100n * (350_000n + 80_000n)) / 1000n;
-    expect(evaluateHealth(def, escrow({ nativeBalanceWei: (perOp * 5n).toString() }), now).status).toBe("degraded");
-    expect(evaluateHealth(def, escrow({ nativeBalanceWei: (perOp * 2n).toString() }), now).status).toBe("critical");
-    expect(evaluateHealth(def, escrow({ nativeBalanceWei: (perOp * 50n).toString() }), now).status).toBe("healthy");
+    expect(
+      evaluateHealth(def, escrow({ nativeBalanceWei: (perOp * 5n).toString() }), now).status,
+    ).toBe("degraded");
+    expect(
+      evaluateHealth(def, escrow({ nativeBalanceWei: (perOp * 2n).toString() }), now).status,
+    ).toBe("critical");
+    expect(
+      evaluateHealth(def, escrow({ nativeBalanceWei: (perOp * 50n).toString() }), now).status,
+    ).toBe("healthy");
   });
 
   it("flags paused intake, liabilities above the token balance and a stale head", () => {
-    expect(evaluateHealth(def, escrow({ escrow: { totalLiabilityRaw: "0", tokenBalanceRaw: "0", intakePaused: true } }), now).status).toBe("degraded");
-    expect(evaluateHealth(def, escrow({ escrow: { totalLiabilityRaw: "5", tokenBalanceRaw: "4", intakePaused: false } }), now).status).toBe("critical");
+    expect(
+      evaluateHealth(
+        def,
+        escrow({ escrow: { totalLiabilityRaw: "0", tokenBalanceRaw: "0", intakePaused: true } }),
+        now,
+      ).status,
+    ).toBe("degraded");
+    expect(
+      evaluateHealth(
+        def,
+        escrow({ escrow: { totalLiabilityRaw: "5", tokenBalanceRaw: "4", intakePaused: false } }),
+        now,
+      ).status,
+    ).toBe("critical");
     expect(evaluateHealth(def, escrow({ headAgeSeconds: 900 }), now).status).toBe("degraded");
   });
 
   it("treats missing subscriptions as critical and unconfirmed ones as a caveat, not as green proof", () => {
     const coord = (subscriptions: string, extra: Record<string, unknown> = {}) => ({
-      ...escrow({ escrow: undefined, coordinator: { activeInvoices: 0, intakePaused: false, incidentFlagged: false, cronEnabled: true, lastCronAt: Math.floor(now.getTime() / 1000) - 30, subscriptions, ...extra } }),
+      ...escrow({
+        escrow: undefined,
+        coordinator: {
+          activeInvoices: 0,
+          intakePaused: false,
+          incidentFlagged: false,
+          cronEnabled: true,
+          lastCronAt: Math.floor(now.getTime() / 1000) - 30,
+          subscriptions,
+          ...extra,
+        },
+      }),
     });
-    expect(evaluateHealth({ id: 5318007, name: "Lasna" }, coord("missing"), now).status).toBe("critical");
+    expect(evaluateHealth({ id: 5318007, name: "Lasna" }, coord("missing"), now).status).toBe(
+      "critical",
+    );
     const unconfirmed = evaluateHealth({ id: 5318007, name: "Lasna" }, coord("unknown"), now);
     expect(unconfirmed.reasons.join(" ")).toContain("Subscriptions could not be confirmed");
-    expect(evaluateHealth({ id: 5318007, name: "Lasna" }, coord("confirmed", { incidentFlagged: true }), now).status).toBe("critical");
-    expect(evaluateHealth({ id: 5318007, name: "Lasna" }, coord("confirmed", { lastCronAt: Math.floor(now.getTime() / 1000) - 7200 }), now).status).toBe("degraded");
+    expect(
+      evaluateHealth(
+        { id: 5318007, name: "Lasna" },
+        coord("confirmed", { incidentFlagged: true }),
+        now,
+      ).status,
+    ).toBe("critical");
+    expect(
+      evaluateHealth(
+        { id: 5318007, name: "Lasna" },
+        coord("confirmed", { lastCronAt: Math.floor(now.getTime() / 1000) - 7200 }),
+        now,
+      ).status,
+    ).toBe("degraded");
   });
 });

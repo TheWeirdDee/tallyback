@@ -16,13 +16,7 @@ export interface InvoiceFacts {
 }
 
 export type InvoiceDisplayStatus =
-  | "ACTIVATING"
-  | "OPEN"
-  | "SETTLING"
-  | "PAID"
-  | "EXPIRED"
-  | "CANCELLED"
-  | "UNKNOWN";
+  "ACTIVATING" | "OPEN" | "SETTLING" | "PAID" | "EXPIRED" | "CANCELLED" | "UNKNOWN";
 
 /**
  * Derived only from chain facts. `PAID` requires a confirmed release; a Committed decision alone is

@@ -21,7 +21,8 @@ export function decodeCursor(secret: string, c: string | undefined): CursorValue
   if (expected !== mac) throw badRequest("The pagination cursor is invalid");
   try {
     const v = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as CursorValue;
-    if (typeof v.t !== "string" || typeof v.id !== "string" || Number.isNaN(Date.parse(v.t))) throw new Error();
+    if (typeof v.t !== "string" || typeof v.id !== "string" || Number.isNaN(Date.parse(v.t)))
+      throw new Error();
     return v;
   } catch {
     throw badRequest("The pagination cursor is invalid");

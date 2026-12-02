@@ -1,10 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  BASE_SEPOLIA_ID,
-  UNICHAIN_SEPOLIA_ID,
-  InvoicePhase,
-  type Terms,
-} from "@tallyback/shared";
+import { BASE_SEPOLIA_ID, UNICHAIN_SEPOLIA_ID, InvoicePhase, type Terms } from "@tallyback/shared";
 import {
   Transport,
   approveAndDeposit,
@@ -40,7 +35,7 @@ describe("dev harness drives the real contracts end to end", () => {
     const terms: Terms = buildTerms(dn, { amountRaw: 10n * USDC });
     const { invoiceId } = await registerInvoice(dn, terms);
     await tx.settle();
-    
+
     const inv = await getInvoice(dn, invoiceId);
     expect(inv.phase).toBe(InvoicePhase.Open);
     expect(inv.openAckMask).toBe(3);
@@ -49,9 +44,25 @@ describe("dev harness drives the real contracts end to end", () => {
     tx.holdObserve = true;
     tx.holdDeliver = true;
     const before = await usdcBalance(dn, UNICHAIN_SEPOLIA_ID, dn.accounts.payerB.address);
-    await approveAndDeposit(dn, BASE_SEPOLIA_ID, dn.accounts.payerA, invoiceId, inv.termsHash, 10n * USDC);
-    await approveAndDeposit(dn, UNICHAIN_SEPOLIA_ID, dn.accounts.payerB, invoiceId, inv.termsHash, 10n * USDC);
-    expect(await usdcBalance(dn, UNICHAIN_SEPOLIA_ID, dn.accounts.payerB.address)).toBe(before - 10n * USDC);
+    await approveAndDeposit(
+      dn,
+      BASE_SEPOLIA_ID,
+      dn.accounts.payerA,
+      invoiceId,
+      inv.termsHash,
+      10n * USDC,
+    );
+    await approveAndDeposit(
+      dn,
+      UNICHAIN_SEPOLIA_ID,
+      dn.accounts.payerB,
+      invoiceId,
+      inv.termsHash,
+      10n * USDC,
+    );
+    expect(await usdcBalance(dn, UNICHAIN_SEPOLIA_ID, dn.accounts.payerB.address)).toBe(
+      before - 10n * USDC,
+    );
 
     tx.holdObserve = false;
     tx.holdDeliver = false;

@@ -53,8 +53,20 @@ export async function sampleChain(
 ): Promise<ChainHealth> {
   const isLasna = chainId === LASNA_ID;
   const def = PAYMENT_CHAINS.find((c) => c.id === chainId);
-  const contract = (isLasna ? manifest.lasna.coordinator.address : chainId === PAYMENT_CHAINS[0].id ? manifest.base.escrow.address : manifest.unichain.escrow.address) as Address;
-  const servicePoint = (isLasna ? manifest.lasna.systemContract : (chainId === PAYMENT_CHAINS[0].id ? manifest.base.callbackProxy : manifest.unichain.callbackProxy)) as Address;
+  const contract = (
+    isLasna
+      ? manifest.lasna.coordinator.address
+      : chainId === PAYMENT_CHAINS[0].id
+        ? manifest.base.escrow.address
+        : manifest.unichain.escrow.address
+  ) as Address;
+  const servicePoint = (
+    isLasna
+      ? manifest.lasna.systemContract
+      : chainId === PAYMENT_CHAINS[0].id
+        ? manifest.base.callbackProxy
+        : manifest.unichain.callbackProxy
+  ) as Address;
   const out: ChainHealth = {
     chainId,
     ok: false,
@@ -78,17 +90,58 @@ export async function sampleChain(
     out.headAgeSeconds = Math.max(0, Math.floor(Date.now() / 1000) - Number(block.timestamp));
     out.nativeBalanceWei = (await client.getBalance({ address: contract })).toString();
     // Debt and reserves are read from the service provider (system contract or callback proxy).
-    out.debtWei = ((await client.readContract({ address: servicePoint, abi: payableAbi, functionName: "debt", args: [contract] }).catch(() => null)) ?? null)?.toString() ?? null;
-    out.reservesWei = ((await client.readContract({ address: servicePoint, abi: payableAbi, functionName: "reserves", args: [contract] }).catch(() => null)) ?? null)?.toString() ?? null;
+    out.debtWei =
+      (
+        (await client
+          .readContract({
+            address: servicePoint,
+            abi: payableAbi,
+            functionName: "debt",
+            args: [contract],
+          })
+          .catch(() => null)) ?? null
+      )?.toString() ?? null;
+    out.reservesWei =
+      (
+        (await client
+          .readContract({
+            address: servicePoint,
+            abi: payableAbi,
+            functionName: "reserves",
+            args: [contract],
+          })
+          .catch(() => null)) ?? null
+      )?.toString() ?? null;
 
     const price = async (fn: string) =>
-      ((await client.readContract({ address: servicePoint, abi: [{ type: "function", name: fn, stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] }] as const, functionName: fn } as never).catch(() => null)) as bigint | null)?.toString() ?? null;
+      (
+        (await client
+          .readContract({
+            address: servicePoint,
+            abi: [
+              {
+                type: "function",
+                name: fn,
+                stateMutability: "view",
+                inputs: [],
+                outputs: [{ name: "", type: "uint256" }],
+              },
+            ] as const,
+            functionName: fn,
+          } as never)
+          .catch(() => null)) as bigint | null
+      )?.toString() ?? null;
     out.gasPriceWei = (await client.getGasPrice().catch(() => null))?.toString() ?? null;
     out.coeffPer1000 = await price("_gasPriceCoeffPer1000");
     out.extraGas = await price("_extraGas");
 
     if (isLasna) {
-      const r = (fn: string) => client.readContract({ address: contract, abi: invoiceCoordinatorAbi, functionName: fn } as never);
+      const r = (fn: string) =>
+        client.readContract({
+          address: contract,
+          abi: invoiceCoordinatorAbi,
+          functionName: fn,
+        } as never);
       const [active, paused, incident, cron, lastCron, queues] = await Promise.all([
         r("activeInvoices"),
         r("intakePaused"),
@@ -109,12 +162,33 @@ export async function sampleChain(
         subscriptions: await checkSubscriptions(client, manifest),
       };
     } else if (def) {
-      const r = (fn: string) => client.readContract({ address: contract, abi: invoiceEscrowAbi, functionName: fn } as never);
-      const [liability, paused, epoch] = await Promise.all([r("totalLiability"), r("intakePaused"), r("intakeEpoch")]);
-      const token = (chainId === PAYMENT_CHAINS[0].id ? manifest.base.token.address : manifest.unichain.token.address) as Address;
+      const r = (fn: string) =>
+        client.readContract({
+          address: contract,
+          abi: invoiceEscrowAbi,
+          functionName: fn,
+        } as never);
+      const [liability, paused, epoch] = await Promise.all([
+        r("totalLiability"),
+        r("intakePaused"),
+        r("intakeEpoch"),
+      ]);
+      const token = (
+        chainId === PAYMENT_CHAINS[0].id
+          ? manifest.base.token.address
+          : manifest.unichain.token.address
+      ) as Address;
       const bal = await client.readContract({
         address: token,
-        abi: [{ type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "a", type: "address" }], outputs: [{ name: "", type: "uint256" }] }] as const,
+        abi: [
+          {
+            type: "function",
+            name: "balanceOf",
+            stateMutability: "view",
+            inputs: [{ name: "a", type: "address" }],
+            outputs: [{ name: "", type: "uint256" }],
+          },
+        ] as const,
         functionName: "balanceOf",
         args: [contract],
       });
@@ -141,13 +215,28 @@ async function checkSubscriptions(
   manifest: DeploymentManifest,
 ): Promise<"confirmed" | "missing" | "unknown"> {
   try {
-    const res = (await client.request({ method: "rnk_getFilters" as never, params: [] as never })) as unknown as {
-      topicFilters: { ChainId: number; Contract: string | null; Topics: (string | null)[]; Configs: { Contract: string; Active: boolean }[] }[];
+    const res = (await client.request({
+      method: "rnk_getFilters" as never,
+      params: [] as never,
+    })) as unknown as {
+      topicFilters: {
+        ChainId: number;
+        Contract: string | null;
+        Topics: (string | null)[];
+        Configs: { Contract: string; Active: boolean }[];
+      }[];
     };
     const coordinator = manifest.lasna.coordinator.address.toLowerCase();
-    const mine = res.topicFilters.filter((f) => f.Configs.some((c) => c.Contract.toLowerCase() === coordinator && c.Active));
+    const mine = res.topicFilters.filter((f) =>
+      f.Configs.some((c) => c.Contract.toLowerCase() === coordinator && c.Active),
+    );
     const has = (chainId: number, contract: string, topic: string | null) =>
-      mine.some((f) => f.ChainId === chainId && (f.Contract ?? "").toLowerCase() === contract.toLowerCase() && (f.Topics[0] ?? "").toLowerCase() === (topic ?? "").toLowerCase());
+      mine.some(
+        (f) =>
+          f.ChainId === chainId &&
+          (f.Contract ?? "").toLowerCase() === contract.toLowerCase() &&
+          (f.Topics[0] ?? "").toLowerCase() === (topic ?? "").toLowerCase(),
+      );
     const { DEPOSIT_RECEIVED_TOPIC, OPERATION_APPLIED_TOPIC } = await import("@tallyback/shared");
     const ok =
       has(manifest.base.chainId, manifest.base.escrow.address, DEPOSIT_RECEIVED_TOPIC) &&

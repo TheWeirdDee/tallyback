@@ -17,7 +17,13 @@ const config: NextConfig = {
   // wagmi's connector barrel references Base Account, whose server SDK has optional x402 payment
   // modules. Tallyback never uses them and browsers never reach those code paths.
   webpack(cfg) {
-    for (const m of ["@x402/core/client", "@x402/evm", "@x402/evm/exact/client", "@x402/evm/upto/client", "@x402/svm/exact/client"]) {
+    for (const m of [
+      "@x402/core/client",
+      "@x402/evm",
+      "@x402/evm/exact/client",
+      "@x402/evm/upto/client",
+      "@x402/svm/exact/client",
+    ]) {
       cfg.resolve.alias[m] = false;
     }
     // Optional peers of wallet SDKs that only matter in React Native or Node logging.

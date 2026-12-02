@@ -263,7 +263,9 @@ export function reduceInvoice(invoiceId: Hex, rawEvents: ChainEvent[]): InvoiceP
           tl(
             e,
             "decision",
-            decision === 1 ? "Reactive accepted this deposit" : "Reactive decided to refund a deposit",
+            decision === 1
+              ? "Reactive accepted this deposit"
+              : "Reactive decided to refund a deposit",
             id,
           );
           break;
@@ -300,7 +302,8 @@ export function reduceInvoice(invoiceId: Hex, rawEvents: ChainEvent[]): InvoiceP
           if (op) {
             op.requests.push({ attempt: Number(a.attempt), ok: true, ref: ref(e) });
             op.attempts = Math.max(op.attempts, Number(a.attempt));
-            if (op.state !== OpState.Acked && op.state !== OpState.Superseded) op.state = OpState.Requested;
+            if (op.state !== OpState.Acked && op.state !== OpState.Superseded)
+              op.state = OpState.Requested;
             tl(e, "request", `Callback requested (attempt ${a.attempt})`, op.opId);
           }
           break;
@@ -433,7 +436,10 @@ export function reduceInvoice(invoiceId: Hex, rawEvents: ChainEvent[]): InvoiceP
       if (op.kind === OpKind.Open) p.openAckMask |= 1 << chainIndex(op.destinationChainId);
     }
     // Releases and refunds are linked to deposits for needs-attention reporting.
-    if ((op.kind === OpKind.Release || op.kind === OpKind.Refund) && op.state === OpState.NeedsAttention) {
+    if (
+      (op.kind === OpKind.Release || op.kind === OpKind.Refund) &&
+      op.state === OpState.NeedsAttention
+    ) {
       const d = deps.get(op.subjectId);
       if (d) d.needsAttention = true;
     }

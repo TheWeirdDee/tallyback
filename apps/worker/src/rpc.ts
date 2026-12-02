@@ -6,7 +6,10 @@ export function makeClient(chainId: number, url: string): PublicClient {
   const known =
     chainId === LASNA_ID
       ? { name: "Reactive Lasna", symbol: "lREACT" }
-      : { name: PAYMENT_CHAINS.find((c) => c.id === chainId)?.name ?? `Chain ${chainId}`, symbol: "ETH" };
+      : {
+          name: PAYMENT_CHAINS.find((c) => c.id === chainId)?.name ?? `Chain ${chainId}`,
+          symbol: "ETH",
+        };
   const chain = defineChain({
     id: chainId,
     name: known.name,

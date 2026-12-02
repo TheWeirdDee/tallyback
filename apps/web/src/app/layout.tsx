@@ -15,9 +15,14 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "Tallyback",
     title: "Tallyback | One USDC invoice, two ways to pay",
-    description: "Multichain USDC invoicing with automatic duplicate-payment refunds. Testnet only.",
+    description:
+      "Multichain USDC invoicing with automatic duplicate-payment refunds. Testnet only.",
   },
-  twitter: { card: "summary", title: "Tallyback", description: "One USDC invoice, two ways to pay. Testnet only." },
+  twitter: {
+    card: "summary",
+    title: "Tallyback",
+    description: "One USDC invoice, two ways to pay. Testnet only.",
+  },
   icons: { icon: "/icon.svg" },
 };
 

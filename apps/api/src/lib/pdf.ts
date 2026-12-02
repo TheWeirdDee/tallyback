@@ -9,7 +9,7 @@ export interface PdfLine {
 
 /** Standard PDF fonts only cover WinAnsi; anything else becomes "?" so output is always valid. */
 function sanitize(s: string): string {
-  return s.replace(/[^\x20-\x7e -ÿ]/g, "?");
+  return s.replace(/[^\x20-\x7e\u00a0-\u00ff]/g, "?");
 }
 
 function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
@@ -44,7 +44,11 @@ function wrap(text: string, font: PDFFont, size: number, maxWidth: number): stri
  * Deterministic single-flow document: fixed fonts, margins and metadata (no creation date), so the same
  * input always yields the same bytes. Carries a testnet watermark on every page.
  */
-export async function renderDocument(title: string, lines: PdfLine[], watermark: string): Promise<Uint8Array> {
+export async function renderDocument(
+  title: string,
+  lines: PdfLine[],
+  watermark: string,
+): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(sanitize(title));
   pdf.setCreator("Tallyback");
@@ -60,7 +64,13 @@ export async function renderDocument(title: string, lines: PdfLine[], watermark:
   let y = H - M;
 
   const mark = (p: PDFPage) => {
-    p.drawText(sanitize(watermark), { x: M, y: 24, size: 9, font: bold, color: rgb(0.55, 0.15, 0.1) });
+    p.drawText(sanitize(watermark), {
+      x: M,
+      y: 24,
+      size: 9,
+      font: bold,
+      color: rgb(0.55, 0.15, 0.1),
+    });
   };
   mark(page);
 

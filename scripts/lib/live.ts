@@ -1,4 +1,12 @@
-import { createPublicClient, createWalletClient, defineChain, http, type Account, type PublicClient, type WalletClient } from "viem";
+import {
+  createPublicClient,
+  createWalletClient,
+  defineChain,
+  http,
+  type Account,
+  type PublicClient,
+  type WalletClient,
+} from "viem";
 import { LASNA, LASNA_ID, PAYMENT_CHAINS } from "@tallyback/shared";
 
 export interface LiveChain {
@@ -31,7 +39,11 @@ export function liveChain(chainId: number, rpc: string): LiveChain {
   };
 }
 
-export function liveChains(env: { BASE_RPC_URL: string; UNICHAIN_RPC_URL: string; LASNA_RPC_URL: string }) {
+export function liveChains(env: {
+  BASE_RPC_URL: string;
+  UNICHAIN_RPC_URL: string;
+  LASNA_RPC_URL: string;
+}) {
   return {
     base: liveChain(PAYMENT_CHAINS[0].id, env.BASE_RPC_URL),
     unichain: liveChain(PAYMENT_CHAINS[1].id, env.UNICHAIN_RPC_URL),

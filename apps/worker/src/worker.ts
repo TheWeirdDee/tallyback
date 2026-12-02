@@ -1,11 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { keccak256, type Address, type PublicClient } from "viem";
-import {
-  checkpoints,
-  createDb,
-  invoices,
-  type DbHandle,
-} from "@tallyback/database";
+import { checkpoints, createDb, invoices, type DbHandle } from "@tallyback/database";
 import { projectionDirty } from "@tallyback/database";
 import { LASNA_ID, PAYMENT_CHAINS, type DeploymentManifest } from "@tallyback/shared";
 import { decodeCoordinatorLog, decodeEscrowLog } from "@tallyback/shared/events";
@@ -51,14 +46,30 @@ export async function verifyDeployment(
   log: Logger,
 ): Promise<void> {
   const checks: [number, string, Address, string][] = [
-    [LASNA_ID, "coordinator", manifest.lasna.coordinator.address as Address, manifest.lasna.coordinator.runtimeCodeHash],
-    [manifest.base.chainId, "base escrow", manifest.base.escrow.address as Address, manifest.base.escrow.runtimeCodeHash],
-    [manifest.unichain.chainId, "unichain escrow", manifest.unichain.escrow.address as Address, manifest.unichain.escrow.runtimeCodeHash],
+    [
+      LASNA_ID,
+      "coordinator",
+      manifest.lasna.coordinator.address as Address,
+      manifest.lasna.coordinator.runtimeCodeHash,
+    ],
+    [
+      manifest.base.chainId,
+      "base escrow",
+      manifest.base.escrow.address as Address,
+      manifest.base.escrow.runtimeCodeHash,
+    ],
+    [
+      manifest.unichain.chainId,
+      "unichain escrow",
+      manifest.unichain.escrow.address as Address,
+      manifest.unichain.escrow.runtimeCodeHash,
+    ],
   ];
   for (const [chainId, label, address, hash] of checks) {
     const client = clients.get(chainId)!;
     const id = await client.getChainId();
-    if (id !== chainId) throw new Error(`RPC for ${label} reports chain ${id}, expected ${chainId}`);
+    if (id !== chainId)
+      throw new Error(`RPC for ${label} reports chain ${id}, expected ${chainId}`);
     const code = await client.getCode({ address });
     if (!code || code === "0x") throw new Error(`No contract code at ${label} ${address}`);
     if (keccak256(code).toLowerCase() !== hash.toLowerCase()) {
@@ -189,7 +200,8 @@ export async function startWorker(opts: WorkerOptions): Promise<RunningWorker> {
       )
       .limit(100);
     for (const r of rows) {
-      if (r.id) await db.insert(projectionDirty).values({ invoiceOnchainId: r.id }).onConflictDoNothing();
+      if (r.id)
+        await db.insert(projectionDirty).values({ invoiceOnchainId: r.id }).onConflictDoNothing();
     }
   }
 
@@ -203,7 +215,9 @@ export async function startWorker(opts: WorkerOptions): Promise<RunningWorker> {
 
   async function cycle(): Promise<void> {
     for (const id of [LASNA_ID, ...PAYMENT_CHAINS.map((c) => c.id)]) {
-      await refreshHeads(id).catch((e) => log.warn({ chainId: id, err: String(e) }, "head refresh failed"));
+      await refreshHeads(id).catch((e) =>
+        log.warn({ chainId: id, err: String(e) }, "head refresh failed"),
+      );
     }
     await scanAll();
     await awaitingConfirmation();
@@ -221,7 +235,12 @@ export async function startWorker(opts: WorkerOptions): Promise<RunningWorker> {
             await db
               .select()
               .from(checkpoints)
-              .where(and(eq(checkpoints.chainId, BigInt(s.chainId)), eq(checkpoints.stream, `${s.stream}:${s.address.toLowerCase()}`)))
+              .where(
+                and(
+                  eq(checkpoints.chainId, BigInt(s.chainId)),
+                  eq(checkpoints.stream, `${s.stream}:${s.address.toLowerCase()}`),
+                ),
+              )
               .limit(1)
           )[0];
           return !!cp && cp.lastScannedBlock >= (heads.get(s.chainId)?.latest ?? 0n);
@@ -247,7 +266,8 @@ export async function startWorker(opts: WorkerOptions): Promise<RunningWorker> {
         if (Date.now() - lastPrune >= 3_600_000) {
           lastPrune = Date.now();
           const pruned = await pruneExpired(db, new Date());
-          if (Object.values(pruned).some((n) => n > 0)) log.info({ pruned }, "retention pruned expired data");
+          if (Object.values(pruned).some((n) => n > 0))
+            log.info({ pruned }, "retention pruned expired data");
         }
       } catch (e) {
         log.error({ err: e instanceof Error ? e.message : String(e) }, "worker cycle failed");

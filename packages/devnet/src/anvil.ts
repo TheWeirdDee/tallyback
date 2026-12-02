@@ -29,11 +29,15 @@ function anvilBinary(): string {
   return process.env.ANVIL_BIN ?? join(homedir(), ".foundry", "bin", "anvil");
 }
 
-export async function startAnvil(chainId: number): Promise<AnvilHandle> {
-  const port = await freePort();
-  const proc = spawn(anvilBinary(), ["--chain-id", String(chainId), "--port", String(port), "--silent"], {
-    stdio: ["ignore", "ignore", "pipe"],
-  });
+export async function startAnvil(chainId: number, fixedPort?: number): Promise<AnvilHandle> {
+  const port = fixedPort ?? (await freePort());
+  const proc = spawn(
+    anvilBinary(),
+    ["--chain-id", String(chainId), "--port", String(port), "--silent"],
+    {
+      stdio: ["ignore", "ignore", "pipe"],
+    },
+  );
   let stderr = "";
   proc.stderr?.on("data", (d: Buffer) => (stderr += d.toString()));
   const rpc = `http://127.0.0.1:${port}`;

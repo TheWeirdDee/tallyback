@@ -7,7 +7,21 @@ const iso = z.string().datetime();
 export const evidenceStepSchema = z.object({
   /** What happened, e.g. "Payer A deposit on Base Sepolia". */
   label: z.string().min(1),
-  role: z.enum(["register", "prepare", "open", "deposit", "decision", "callback_request", "destination", "ack", "cancel", "expire", "recovery", "funding", "other"]),
+  role: z.enum([
+    "register",
+    "prepare",
+    "open",
+    "deposit",
+    "decision",
+    "callback_request",
+    "destination",
+    "ack",
+    "cancel",
+    "expire",
+    "recovery",
+    "funding",
+    "other",
+  ]),
   chainId: z.number().int().positive(),
   txHash: hash,
   blockNumber: z.string().regex(/^\d+$/),
@@ -69,7 +83,14 @@ export const evidenceRunSchema = z.object({
     decisionObservedToRequestObservedMs: z.number().nullable(),
     requestObservedToDestinationReceiptMs: z.number().nullable(),
     retries: z.number().int().nonnegative(),
-    gas: z.array(z.object({ chainId: z.number(), txHash: hash, gasUsed: z.string(), effectiveGasPrice: z.string().nullable() })),
+    gas: z.array(
+      z.object({
+        chainId: z.number(),
+        txHash: hash,
+        gasUsed: z.string(),
+        effectiveGasPrice: z.string().nullable(),
+      }),
+    ),
   }),
   failures: z.array(z.object({ step: z.string(), reason: z.string() })),
   notes: z.string().nullable(),

@@ -11,3 +11,8 @@ apps/web/next-env.d.ts
 playwright-report
 test-results
 *.sol
+docs/openapi.json
+packages/sdk/src/generated
+.dev
+.dev-e2e
+.claude

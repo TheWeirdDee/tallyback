@@ -3,7 +3,10 @@ const API = process.env.API_ORIGIN ?? "http://localhost:4000";
 
 export async function serverGet<T>(path: string, revalidate = 30): Promise<T | null> {
   try {
-    const res = await fetch(`${API}/api/v1${path}`, { next: { revalidate }, headers: { accept: "application/json" } });
+    const res = await fetch(`${API}/api/v1${path}`, {
+      next: { revalidate },
+      headers: { accept: "application/json" },
+    });
     if (!res.ok) return null;
     const j = (await res.json()) as { data: T };
     return j.data;

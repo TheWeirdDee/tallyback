@@ -146,7 +146,12 @@ function settledAndRefunds(
   isConfirmed: (r: EventRef) => boolean,
 ): OutEvent[] {
   const out: OutEvent[] = [];
-  if (d.decision === 1 && d.releaseRef && d.releasedConfirmedRaw >= d.releaseAmountRaw && isConfirmed(d.releaseRef)) {
+  if (
+    d.decision === 1 &&
+    d.releaseRef &&
+    d.releasedConfirmedRaw >= d.releaseAmountRaw &&
+    isConfirmed(d.releaseRef)
+  ) {
     out.push({
       eventId: `inv:${inv}:settled:${d.releaseRef.blockHash}`,
       type: "invoice.settled",
@@ -162,7 +167,12 @@ function settledAndRefunds(
       sourceRefs: { invoiceId: inv, depositId: d.depositId },
     });
   }
-  if (d.refundAmountRaw > 0n && d.refundRef && d.refundedConfirmedRaw >= d.refundAmountRaw && isConfirmed(d.refundRef)) {
+  if (
+    d.refundAmountRaw > 0n &&
+    d.refundRef &&
+    d.refundedConfirmedRaw >= d.refundAmountRaw &&
+    isConfirmed(d.refundRef)
+  ) {
     out.push({
       eventId: `dep:${d.depositId}:refund_completed:${d.refundRef.blockHash}`,
       type: "refund.completed",

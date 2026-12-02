@@ -25,7 +25,8 @@ export function cx(...a: (string | false | null | undefined)[]): string {
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
   primary: "bg-green text-white hover:bg-green-strong disabled:bg-ink-3/40 disabled:text-white/80",
-  secondary: "bg-surface text-ink border border-line-strong hover:bg-sunken disabled:text-ink-3 disabled:bg-sunken",
+  secondary:
+    "bg-surface text-ink border border-line-strong hover:bg-sunken disabled:text-ink-3 disabled:bg-sunken",
   ghost: "bg-transparent text-ink hover:bg-sunken disabled:text-ink-3",
   danger: "bg-red text-white hover:brightness-95 disabled:opacity-50",
 };
@@ -84,7 +85,12 @@ export function Spinner({ label }: { label?: string }) {
     <span role={label ? "status" : undefined} className="inline-flex items-center">
       <svg className="tb-spin h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
-        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+        <path
+          d="M21 12a9 9 0 0 0-9-9"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
       </svg>
       {label ? <span className="sr-only">{label}</span> : null}
     </span>
@@ -93,11 +99,36 @@ export function Spinner({ label }: { label?: string }) {
 
 /* -------------------------------------------------------------------------------- cards */
 
-export function Card({ children, className, as: Tag = "section" }: { children: ReactNode; className?: string; as?: "section" | "div" | "article" }) {
-  return <Tag className={cx("print-card rounded-[10px] border border-line bg-surface p-5 sm:p-6", className)}>{children}</Tag>;
+export function Card({
+  children,
+  className,
+  as: Tag = "section",
+}: {
+  children: ReactNode;
+  className?: string;
+  as?: "section" | "div" | "article";
+}) {
+  return (
+    <Tag
+      className={cx(
+        "print-card rounded-[10px] border border-line bg-surface p-5 sm:p-6",
+        className,
+      )}
+    >
+      {children}
+    </Tag>
+  );
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
@@ -121,9 +152,22 @@ const tones: Record<Tone, string> = {
 };
 
 /** Status is always conveyed with text, never colour alone. */
-export function Badge({ tone = "neutral", children, icon }: { tone?: Tone; children: ReactNode; icon?: string }) {
+export function Badge({
+  tone = "neutral",
+  children,
+  icon,
+}: {
+  tone?: Tone;
+  children: ReactNode;
+  icon?: string;
+}) {
   return (
-    <span className={cx("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap", tones[tone])}>
+    <span
+      className={cx(
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap",
+        tones[tone],
+      )}
+    >
       {icon ? <span aria-hidden="true">{icon}</span> : null}
       {children}
     </span>
@@ -160,7 +204,11 @@ const STATUS: Record<string, { tone: Tone; label: string; icon: string }> = {
 
 export function StatusBadge({ status }: { status: string }) {
   const s = STATUS[status] ?? { tone: "neutral" as Tone, label: status, icon: "" };
-  return <Badge tone={s.tone} icon={s.icon}>{s.label}</Badge>;
+  return (
+    <Badge tone={s.tone} icon={s.icon}>
+      {s.label}
+    </Badge>
+  );
 }
 
 export function TestnetChip() {
@@ -206,7 +254,15 @@ export function Banner({
   );
 }
 
-export function EmptyState({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
+export function EmptyState({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body?: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="rounded-[10px] border border-dashed border-line-strong bg-surface px-6 py-12 text-center">
       <p className="text-lg font-semibold">{title}</p>
@@ -231,15 +287,33 @@ export function LoadingBlock({ label = "Loading" }: { label?: string }) {
   );
 }
 
-export function ErrorBlock({ message, requestId, onRetry }: { message: string; requestId?: string; onRetry?: () => void }) {
+export function ErrorBlock({
+  message,
+  requestId,
+  onRetry,
+}: {
+  message: string;
+  requestId?: string;
+  onRetry?: () => void;
+}) {
   return (
     <Banner
       tone="red"
       live="assertive"
       title={message}
-      action={onRetry ? <Button variant="secondary" onClick={onRetry}>Try again</Button> : undefined}
+      action={
+        onRetry ? (
+          <Button variant="secondary" onClick={onRetry}>
+            Try again
+          </Button>
+        ) : undefined
+      }
     >
-      {requestId ? <p className="mt-1 text-sm">Request ID <span className="mono">{requestId}</span></p> : null}
+      {requestId ? (
+        <p className="mt-1 text-sm">
+          Request ID <span className="mono">{requestId}</span>
+        </p>
+      ) : null}
     </Banner>
   );
 }
@@ -261,13 +335,25 @@ export function Field({
 }) {
   const auto = useId();
   const fid = id ?? auto;
-  const desc = [hint ? `${fid}-hint` : null, error ? `${fid}-err` : null].filter(Boolean).join(" ") || undefined;
+  const desc =
+    [hint ? `${fid}-hint` : null, error ? `${fid}-err` : null].filter(Boolean).join(" ") ||
+    undefined;
   return (
     <div>
-      <label htmlFor={fid} className="mb-1.5 block text-[15px] font-medium">{label}</label>
+      <label htmlFor={fid} className="mb-1.5 block text-[15px] font-medium">
+        {label}
+      </label>
       {children({ id: fid, "aria-describedby": desc, "aria-invalid": error ? true : undefined })}
-      {hint ? <p id={`${fid}-hint`} className="mt-1 text-sm text-ink-3">{hint}</p> : null}
-      {error ? <p id={`${fid}-err`} role="alert" className="mt-1 text-sm font-medium text-red">{error}</p> : null}
+      {hint ? (
+        <p id={`${fid}-hint`} className="mt-1 text-sm text-ink-3">
+          {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={`${fid}-err`} role="alert" className="mt-1 text-sm font-medium text-red">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -275,19 +361,34 @@ export function Field({
 const control =
   "w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-[15px] text-ink placeholder:text-ink-3 min-h-11 aria-[invalid=true]:border-red";
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...p }, ref) {
-  return <input ref={ref} {...p} className={cx(control, className)} />;
-});
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, ...p }, ref) {
-  return <select ref={ref} {...p} className={cx(control, className)} />;
-});
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...p }, ref) {
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
+  function Input({ className, ...p }, ref) {
+    return <input ref={ref} {...p} className={cx(control, className)} />;
+  },
+);
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
+  function Select({ className, ...p }, ref) {
+    return <select ref={ref} {...p} className={cx(control, className)} />;
+  },
+);
+export const Textarea = forwardRef<
+  HTMLTextAreaElement,
+  TextareaHTMLAttributes<HTMLTextAreaElement>
+>(function Textarea({ className, ...p }, ref) {
   return <textarea ref={ref} {...p} className={cx(control, "min-h-24", className)} />;
 });
 
 /* -------------------------------------------------------------------------- copy & hashes */
 
-export function CopyButton({ value, label = "Copy", copiedMessage = "Copied" }: { value: string; label?: string; copiedMessage?: string }) {
+export function CopyButton({
+  value,
+  label = "Copy",
+  copiedMessage = "Copied",
+}: {
+  value: string;
+  label?: string;
+  copiedMessage?: string;
+}) {
   const [done, setDone] = useState(false);
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (t.current && clearTimeout(t.current)), []);
@@ -310,24 +411,50 @@ export function CopyButton({ value, label = "Copy", copiedMessage = "Copied" }: 
         {done ? "Copied" : label}
         <span className="sr-only"> {label.toLowerCase() === "copy" ? "full value" : ""}</span>
       </button>
-      <span role="status" className="sr-only">{done ? copiedMessage : ""}</span>
+      <span role="status" className="sr-only">
+        {done ? copiedMessage : ""}
+      </span>
     </>
   );
 }
 
 /** Truncated hash or address with the full value copyable and available to assistive technology. */
-export function HashText({ value, chainId, kind = "tx", full }: { value: string; chainId?: number; kind?: "tx" | "address" | "plain"; full?: boolean }) {
-  const href = chainId && kind !== "plain" ? (kind === "tx" ? explorerTxUrl(chainId, value) : explorerAddressUrl(chainId, value)) : null;
+export function HashText({
+  value,
+  chainId,
+  kind = "tx",
+  full,
+}: {
+  value: string;
+  chainId?: number;
+  kind?: "tx" | "address" | "plain";
+  full?: boolean;
+}) {
+  const href =
+    chainId && kind !== "plain"
+      ? kind === "tx"
+        ? explorerTxUrl(chainId, value)
+        : explorerAddressUrl(chainId, value)
+      : null;
   const text = full ? value : shortHex(value, 8, 6);
   return (
     <span className="inline-flex max-w-full flex-wrap items-center gap-2 align-middle">
       {href ? (
-        <a href={href} target="_blank" rel="noopener noreferrer" className="mono break-hash text-green underline decoration-green/40 underline-offset-2 hover:decoration-green" title={value}>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mono break-hash text-green underline decoration-green/40 underline-offset-2 hover:decoration-green"
+          title={value}
+        >
           {text}
           <span className="sr-only"> {value}. Opens the block explorer in a new tab.</span>
         </a>
       ) : (
-        <span className="mono break-hash" title={value}>{text}<span className="sr-only"> {value}</span></span>
+        <span className="mono break-hash" title={value}>
+          {text}
+          <span className="sr-only"> {value}</span>
+        </span>
       )}
       <CopyButton value={value} label="Copy" copiedMessage="Value copied" />
     </span>
@@ -340,20 +467,41 @@ export function Amount({ value, strong }: { value: string; strong?: boolean }) {
 
 /* --------------------------------------------------------------------------------- table */
 
-export function Table({ caption, head, children }: { caption: string; head: string[]; children: ReactNode }) {
+export function Table({
+  caption,
+  head,
+  children,
+}: {
+  caption: string;
+  head: string[];
+  children: ReactNode;
+}) {
   return (
-    <div className="overflow-x-auto rounded-[10px] border border-line bg-surface" tabIndex={0} role="region" aria-label={`${caption}, scrollable`}>
+    <div
+      className="overflow-x-auto rounded-[10px] border border-line bg-surface"
+      tabIndex={0}
+      role="region"
+      aria-label={`${caption}, scrollable`}
+    >
       <table className="w-full min-w-[640px] border-collapse text-left text-[15px]">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-sunken text-sm text-ink-2">
-          <tr>{head.map((h) => <th key={h} scope="col" className="px-4 py-2.5 font-medium">{h}</th>)}</tr>
+          <tr>
+            {head.map((h) => (
+              <th key={h} scope="col" className="px-4 py-2.5 font-medium">
+                {h}
+              </th>
+            ))}
+          </tr>
         </thead>
         <tbody className="divide-y divide-line">{children}</tbody>
       </table>
     </div>
   );
 }
-export const Td = ({ children, className }: { children: ReactNode; className?: string }) => <td className={cx("px-4 py-3 align-top", className)}>{children}</td>;
+export const Td = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <td className={cx("px-4 py-3 align-top", className)}>{children}</td>
+);
 
 /* -------------------------------------------------------------------------------- dialog */
 
@@ -389,7 +537,9 @@ export function Dialog({
       className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-[12px] border border-line bg-surface p-0 shadow-xl"
     >
       <div className="p-6">
-        <h2 id={titleId} className="text-xl font-semibold">{title}</h2>
+        <h2 id={titleId} className="text-xl font-semibold">
+          {title}
+        </h2>
         <div className="mt-3">{children}</div>
       </div>
     </dialog>
@@ -400,7 +550,11 @@ export function Dialog({
 
 /** Polite announcement for status changes. Does not move focus. */
 export function LiveRegion({ message }: { message: string }) {
-  return <div role="status" aria-live="polite" className="sr-only">{message}</div>;
+  return (
+    <div role="status" aria-live="polite" className="sr-only">
+      {message}
+    </div>
+  );
 }
 
 export function Logo({ className }: { className?: string }) {
@@ -408,7 +562,12 @@ export function Logo({ className }: { className?: string }) {
     <span className={cx("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
         <rect width="24" height="24" rx="6" fill="#1d5a43" />
-        <path d="M6.5 8.5h11M6.5 12h11M6.5 15.5h6.5" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+        <path
+          d="M6.5 8.5h11M6.5 12h11M6.5 15.5h6.5"
+          stroke="#fff"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
       </svg>
       Tallyback
     </span>

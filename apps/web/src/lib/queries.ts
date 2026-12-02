@@ -3,7 +3,11 @@
 import { useInfiniteQuery, useQuery, type QueryKey } from "@tanstack/react-query";
 import { api, ApiError, type Envelope } from "./api";
 
-export function useGet<T>(key: QueryKey, path: string | null, opts: { refetchMs?: number | false; enabled?: boolean } = {}) {
+export function useGet<T>(
+  key: QueryKey,
+  path: string | null,
+  opts: { refetchMs?: number | false; enabled?: boolean } = {},
+) {
   return useQuery<Envelope<T>, ApiError>({
     queryKey: key,
     queryFn: ({ signal }) => api<T>("GET", path!, { signal }),
@@ -15,8 +19,18 @@ export function useGet<T>(key: QueryKey, path: string | null, opts: { refetchMs?
 }
 
 /** Cursor pagination: "Load more" keeps a stable (created_at, id) order. */
-export function usePaged<T>(key: QueryKey, base: string | null, params: Record<string, string | undefined> = {}) {
-  return useInfiniteQuery<Envelope<T[]>, ApiError, { pages: Envelope<T[]>[] }, QueryKey, string | undefined>({
+export function usePaged<T>(
+  key: QueryKey,
+  base: string | null,
+  params: Record<string, string | undefined> = {},
+) {
+  return useInfiniteQuery<
+    Envelope<T[]>,
+    ApiError,
+    { pages: Envelope<T[]>[] },
+    QueryKey,
+    string | undefined
+  >({
     queryKey: [...key, params],
     initialPageParam: undefined,
     enabled: base !== null,
@@ -60,9 +74,28 @@ export interface InvoiceRow {
   phaseName: string;
   winnerDepositId: string | null;
   acceptedChainId: number | null;
-  chains: { chainId: number; escrow: string; token: string; recipient: string; prepareState: string; openState: string; closeState: string }[];
-  items: { ordinal: number; label: string; quantity: string; unitAmountRaw: string; lineAmountRaw: string }[];
-  totals: { confirmedPrincipalRaw: string; refundedRaw: string; pendingEscrowRaw: string; depositCount: number };
+  chains: {
+    chainId: number;
+    escrow: string;
+    token: string;
+    recipient: string;
+    prepareState: string;
+    openState: string;
+    closeState: string;
+  }[];
+  items: {
+    ordinal: number;
+    label: string;
+    quantity: string;
+    unitAmountRaw: string;
+    lineAmountRaw: string;
+  }[];
+  totals: {
+    confirmedPrincipalRaw: string;
+    refundedRaw: string;
+    pendingEscrowRaw: string;
+    depositCount: number;
+  };
   createdAt: string;
   projectionAsOf: string | null;
 }
@@ -151,8 +184,31 @@ export interface Deployment {
   deploymentId: string;
   sourceCommit: string;
   generatedAt: string;
-  contracts: { role: string; chainId: number; network: string; address: string; deployTx: string; deployBlock: number; explorerAddressUrl: string; explorerTxUrl: string; verification: { status: string; verifier: string | null; url: string | null; checkedAt: string; note: string | null } }[];
-  limits: { minDurationSeconds: number; maxDurationSeconds: number; maxActiveInvoices: number; maxRegistrationsPerDay: number; maxDepositsPerInvoicePerChain: number; maxLiabilityRawPerChain: string };
+  contracts: {
+    role: string;
+    chainId: number;
+    network: string;
+    address: string;
+    deployTx: string;
+    deployBlock: number;
+    explorerAddressUrl: string;
+    explorerTxUrl: string;
+    verification: {
+      status: string;
+      verifier: string | null;
+      url: string | null;
+      checkedAt: string;
+      note: string | null;
+    };
+  }[];
+  limits: {
+    minDurationSeconds: number;
+    maxDurationSeconds: number;
+    maxActiveInvoices: number;
+    maxRegistrationsPerDay: number;
+    maxDepositsPerInvoicePerChain: number;
+    maxLiabilityRawPerChain: string;
+  };
   cron: { interval: string; topic0: string };
   callbackProxies: { chainId: number; address: string }[];
   tokens: { chainId: number; address: string; symbol: string; decimals: number }[];

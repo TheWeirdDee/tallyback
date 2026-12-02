@@ -53,9 +53,13 @@ export async function api<T>(
       signal: opts.signal,
     });
   } catch {
-    throw new ApiError(0, { code: "network", message: "We could not reach the server. Check your connection and try again." });
+    throw new ApiError(0, {
+      code: "network",
+      message: "We could not reach the server. Check your connection and try again.",
+    });
   }
-  if (res.status === 204) return { data: null as T, meta: { requestId: res.headers.get("x-request-id") ?? "" } };
+  if (res.status === 204)
+    return { data: null as T, meta: { requestId: res.headers.get("x-request-id") ?? "" } };
   let json: { data?: T; meta?: Envelope<T>["meta"]; error?: ApiErrorBody } | null = null;
   try {
     json = await res.json();
@@ -63,7 +67,14 @@ export async function api<T>(
     json = null;
   }
   if (!res.ok || !json || json.error) {
-    throw new ApiError(res.status, json?.error ?? { code: "unknown", message: "Something went wrong. Try again or use the request ID when reporting the issue.", requestId: res.headers.get("x-request-id") ?? undefined });
+    throw new ApiError(
+      res.status,
+      json?.error ?? {
+        code: "unknown",
+        message: "Something went wrong. Try again or use the request ID when reporting the issue.",
+        requestId: res.headers.get("x-request-id") ?? undefined,
+      },
+    );
   }
   return json as Envelope<T>;
 }

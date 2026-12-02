@@ -15,14 +15,30 @@ import { liveChains } from "./lib/live";
 import { runDeploy } from "./lib/deploy";
 
 loadDotEnv();
-const env = requireEnv(["BASE_RPC_URL", "UNICHAIN_RPC_URL", "LASNA_RPC_URL", "DEPLOYER_KEYSTORE_PATH", "KEYSTORE_PASSWORD_FILE", "OPERATOR_ADDRESS"]);
-const deployer = readKeystore(resolve(env.DEPLOYER_KEYSTORE_PATH!), readFileSync(env.KEYSTORE_PASSWORD_FILE!, "utf8").trim());
-const chains = liveChains({ BASE_RPC_URL: env.BASE_RPC_URL!, UNICHAIN_RPC_URL: env.UNICHAIN_RPC_URL!, LASNA_RPC_URL: env.LASNA_RPC_URL! });
+const env = requireEnv([
+  "BASE_RPC_URL",
+  "UNICHAIN_RPC_URL",
+  "LASNA_RPC_URL",
+  "DEPLOYER_KEYSTORE_PATH",
+  "KEYSTORE_PASSWORD_FILE",
+  "OPERATOR_ADDRESS",
+]);
+const deployer = readKeystore(
+  resolve(env.DEPLOYER_KEYSTORE_PATH!),
+  readFileSync(env.KEYSTORE_PASSWORD_FILE!, "utf8").trim(),
+);
+const chains = liveChains({
+  BASE_RPC_URL: env.BASE_RPC_URL!,
+  UNICHAIN_RPC_URL: env.UNICHAIN_RPC_URL!,
+  LASNA_RPC_URL: env.LASNA_RPC_URL!,
+});
 
 const commit = execSync("git rev-parse HEAD").toString().trim();
 const dirty = execSync("git status --porcelain").toString().trim();
 if (dirty && !flag("allow-dirty")) {
-  console.error("The working tree has uncommitted changes. The manifest records the source commit, so commit first (or pass --allow-dirty for a dry run).");
+  console.error(
+    "The working tree has uncommitted changes. The manifest records the source commit, so commit first (or pass --allow-dirty for a dry run).",
+  );
   process.exit(1);
 }
 
@@ -37,7 +53,7 @@ const manifest = await runDeploy({
     maxDurationSeconds: 30 * 86_400,
     maxActiveInvoices: 100,
     maxRegistrationsPerDay: 10,
-    cron: (opt("cron", "cron100") as "cron10" | "cron100" | "cron1000"),
+    cron: opt("cron", "cron100") as "cron10" | "cron100" | "cron1000",
   },
   limits: { maxLiabilityRaw: 1_000_000n * 1_000_000n, maxDepositsPerInvoice: 20 },
   fund: {
@@ -45,12 +61,23 @@ const manifest = await runDeploy({
     escrowNative: parseEther(opt("fund-escrow-eth", "0.005")!),
     method: "depositTo",
   },
-  gasProfile: { prepare: 300_000, open: 250_000, close: 250_000, release: 350_000, refund: 350_000, pauseIntake: 200_000 },
+  gasProfile: {
+    prepare: 300_000,
+    open: 250_000,
+    close: 250_000,
+    release: 350_000,
+    refund: 350_000,
+    pauseIntake: 200_000,
+  },
   statePath: resolve("deployments/.deploy-state.json"),
   manifestPath: resolve("deployments/testnet.json"),
   commit,
   artifactsDir: resolve("packages/contracts/out"),
-  rpcPublicRefs: { base: "https://sepolia.base.org", unichain: "https://sepolia.unichain.org", lasna: "https://lasna-rpc.rnk.dev/" },
+  rpcPublicRefs: {
+    base: "https://sepolia.base.org",
+    unichain: "https://sepolia.unichain.org",
+    lasna: "https://lasna-rpc.rnk.dev/",
+  },
   dryRun: flag("dry-run"),
   log: (l) => console.log(l),
 });

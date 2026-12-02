@@ -27,7 +27,10 @@ function normalise(args: Record<string, unknown>): Record<string, DecodedValue> 
 
 function toDecoded(name: string, args: Record<string, unknown>): DecodedEvent {
   const a = normalise(args);
-  const invoiceId = typeof a.invoiceId === "string" && /^0x[0-9a-f]{64}$/.test(a.invoiceId) ? (a.invoiceId as Hex) : null;
+  const invoiceId =
+    typeof a.invoiceId === "string" && /^0x[0-9a-f]{64}$/.test(a.invoiceId)
+      ? (a.invoiceId as Hex)
+      : null;
   // Operations tied to the intake pause carry a zero invoice id.
   const isZero = invoiceId !== null && /^0x0{64}$/.test(invoiceId);
   return { name, args: a, invoiceId: isZero ? null : invoiceId };

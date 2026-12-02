@@ -34,10 +34,23 @@ export interface DeployOptions {
   deployer: Account;
   operator: Address;
   kind: "testnet" | "isolated-test";
-  params: { minDurationSeconds: number; maxDurationSeconds: number; maxActiveInvoices: number; maxRegistrationsPerDay: number; cron: "cron10" | "cron100" | "cron1000" };
+  params: {
+    minDurationSeconds: number;
+    maxDurationSeconds: number;
+    maxActiveInvoices: number;
+    maxRegistrationsPerDay: number;
+    cron: "cron10" | "cron100" | "cron1000";
+  };
   limits: { maxLiabilityRaw: bigint; maxDepositsPerInvoice: number };
   fund: { lreact: bigint; escrowNative: bigint; method: "depositTo" | "transfer" };
-  gasProfile: { prepare: number; open: number; close: number; release: number; refund: number; pauseIntake: number };
+  gasProfile: {
+    prepare: number;
+    open: number;
+    close: number;
+    release: number;
+    refund: number;
+    pauseIntake: number;
+  };
   statePath: string;
   manifestPath: string;
   commit: string;
@@ -93,20 +106,28 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
 
   /* ------------------------------------------------------------------------------ preflight */
   if (existsSync(o.manifestPath)) {
-    throw new Error(`${o.manifestPath} already exists. A deployment is final: refusing to replace it. Move it aside deliberately to start a new one.`);
+    throw new Error(
+      `${o.manifestPath} already exists. A deployment is final: refusing to replace it. Move it aside deliberately to start a new one.`,
+    );
   }
   for (const c of [base, unichain, lasna]) {
     const id = await c.pub.getChainId();
-    if (id !== c.chainId) throw new Error(`${c.name}: RPC reports chain ${id}, expected ${c.chainId}`);
+    if (id !== c.chainId)
+      throw new Error(`${c.name}: RPC reports chain ${id}, expected ${c.chainId}`);
   }
-  for (const [c, def] of [[base, PAYMENT_CHAINS[0]], [unichain, PAYMENT_CHAINS[1]]] as const) {
+  for (const [c, def] of [
+    [base, PAYMENT_CHAINS[0]],
+    [unichain, PAYMENT_CHAINS[1]],
+  ] as const) {
     const [symbol, decimals] = await Promise.all([
       c.pub.readContract({ address: def.usdc, abi: erc20Abi, functionName: "symbol" }),
       c.pub.readContract({ address: def.usdc, abi: erc20Abi, functionName: "decimals" }),
     ]);
-    if (symbol !== "USDC" || decimals !== 6) throw new Error(`${c.name}: token ${def.usdc} is not 6-decimal USDC (${symbol}/${decimals})`);
+    if (symbol !== "USDC" || decimals !== 6)
+      throw new Error(`${c.name}: token ${def.usdc} is not 6-decimal USDC (${symbol}/${decimals})`);
     const proxyCode = await c.pub.getCode({ address: def.callbackProxy });
-    if (!proxyCode || proxyCode === "0x") throw new Error(`${c.name}: no code at callback proxy ${def.callbackProxy}`);
+    if (!proxyCode || proxyCode === "0x")
+      throw new Error(`${c.name}: no code at callback proxy ${def.callbackProxy}`);
   }
   const sysCode = await lasna.pub.getCode({ address: LASNA.systemContract });
   if (!sysCode || sysCode === "0x") throw new Error("Lasna: no code at the system contract");
@@ -116,10 +137,15 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
     base: await base.pub.getBalance({ address: o.deployer.address }),
     unichain: await unichain.pub.getBalance({ address: o.deployer.address }),
   };
-  log(`deployer ${o.deployer.address}: Lasna ${balances.lasna} wei, Base ${balances.base} wei, Unichain ${balances.unichain} wei`);
+  log(
+    `deployer ${o.deployer.address}: Lasna ${balances.lasna} wei, Base ${balances.base} wei, Unichain ${balances.unichain} wei`,
+  );
   const need = { lasna: o.fund.lreact, base: o.fund.escrowNative, unichain: o.fund.escrowNative };
   for (const k of ["lasna", "base", "unichain"] as const) {
-    if (balances[k] < need[k]) throw new Error(`deployer has ${balances[k]} wei on ${k}, needs at least ${need[k]} for funding plus gas`);
+    if (balances[k] < need[k])
+      throw new Error(
+        `deployer has ${balances[k]} wei on ${k}, needs at least ${need[k]} for funding plus gas`,
+      );
   }
   if (o.dryRun) {
     log("dry run: preflight passed, no transaction sent");
@@ -138,7 +164,11 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
   const save = () => atomicWrite(o.statePath, JSON.stringify(state, null, 2));
 
   async function awaitReceipt(c: DeployChain, hash: Hex) {
-    const r = await c.pub.waitForTransactionReceipt({ hash, timeout: 180_000, pollingInterval: 1500 });
+    const r = await c.pub.waitForTransactionReceipt({
+      hash,
+      timeout: 180_000,
+      pollingInterval: 1500,
+    });
     if (r.status !== "success") throw new Error(`transaction ${hash} reverted on ${c.name}`);
     return r;
   }
@@ -154,13 +184,25 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
    * known and persisted together with the raw bytes before anything is broadcast. After a crash the same
    * signed transaction is rebroadcast (a no-op if it already mined); a second, different send is never made.
    */
-  async function step(name: string, c: DeployChain, req: Req, isDeploy = false): Promise<StepState> {
+  async function step(
+    name: string,
+    c: DeployChain,
+    req: Req,
+    isDeploy = false,
+  ): Promise<StepState> {
     const s = (state.steps[name] ??= {});
     if (s.done) return s;
     if (!s.raw) {
       const wallet = c.wallet(o.deployer);
-      const prepared = await wallet.prepareTransactionRequest({ account: o.deployer, chain: wallet.chain, ...req } as never);
-      s.raw = await o.deployer.signTransaction!({ ...(prepared as object), type: "eip1559" } as never);
+      const prepared = await wallet.prepareTransactionRequest({
+        account: o.deployer,
+        chain: wallet.chain,
+        ...req,
+      } as never);
+      s.raw = await o.deployer.signTransaction!({
+        ...(prepared as object),
+        type: "eip1559",
+      } as never);
       s.tx = keccak256(s.raw);
       save();
       log(`${name}: signed ${s.tx}`);
@@ -221,31 +263,74 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
     encodeDeployData({
       abi: escArt.abi,
       bytecode: escArt.bytecode,
-      args: [def.callbackProxy, coordinator, def.usdc, o.limits.maxLiabilityRaw, o.limits.maxDepositsPerInvoice],
+      args: [
+        def.callbackProxy,
+        coordinator,
+        def.usdc,
+        o.limits.maxLiabilityRaw,
+        o.limits.maxDepositsPerInvoice,
+      ],
     });
   const escBase = await step("escrowBase", base, { data: escrowData(PAYMENT_CHAINS[0]) }, true);
-  const escUni = await step("escrowUnichain", unichain, { data: escrowData(PAYMENT_CHAINS[1]) }, true);
+  const escUni = await step(
+    "escrowUnichain",
+    unichain,
+    { data: escrowData(PAYMENT_CHAINS[1]) },
+    true,
+  );
 
   /* ---------------------------------------------- 3. registry (once) then freeze + subscriptions */
   const { encodeFunctionData } = await import("viem");
   const coordCall = (name: string, functionName: string, args: unknown[]) =>
-    step(name, lasna, { to: coordinator, data: encodeFunctionData({ abi: coordArt.abi, functionName, args } as never) });
-  const configure = await coordCall("configureRegistry", "configureRegistry", [escBase.address, escUni.address, PAYMENT_CHAINS[0].usdc, PAYMENT_CHAINS[1].usdc]);
+    step(name, lasna, {
+      to: coordinator,
+      data: encodeFunctionData({ abi: coordArt.abi, functionName, args } as never),
+    });
+  const configure = await coordCall("configureRegistry", "configureRegistry", [
+    escBase.address,
+    escUni.address,
+    PAYMENT_CHAINS[0].usdc,
+    PAYMENT_CHAINS[1].usdc,
+  ]);
   const freeze = await coordCall("freezeRegistryAndSubscribe", "freezeRegistryAndSubscribe", []);
 
   /* --------------------------------------------------------------------- 4. fund (native only) */
-  const fundStep = (name: string, c: DeployChain, service: Address, target: Address, amount: bigint) =>
+  const fundStep = (
+    name: string,
+    c: DeployChain,
+    service: Address,
+    target: Address,
+    amount: bigint,
+  ) =>
     o.fund.method === "depositTo"
-      ? step(name, c, { to: service, value: amount, data: encodeFunctionData({ abi: payableAbi, functionName: "depositTo", args: [target] }) })
+      ? step(name, c, {
+          to: service,
+          value: amount,
+          data: encodeFunctionData({ abi: payableAbi, functionName: "depositTo", args: [target] }),
+        })
       : step(name, c, { to: target, value: amount });
-  if (o.fund.lreact > 0n) await fundStep("fundCoordinator", lasna, LASNA.systemContract, coordinator, o.fund.lreact);
+  if (o.fund.lreact > 0n)
+    await fundStep("fundCoordinator", lasna, LASNA.systemContract, coordinator, o.fund.lreact);
   if (o.fund.escrowNative > 0n) {
-    await fundStep("fundEscrowBase", base, PAYMENT_CHAINS[0].callbackProxy, escBase.address!, o.fund.escrowNative);
-    await fundStep("fundEscrowUnichain", unichain, PAYMENT_CHAINS[1].callbackProxy, escUni.address!, o.fund.escrowNative);
+    await fundStep(
+      "fundEscrowBase",
+      base,
+      PAYMENT_CHAINS[0].callbackProxy,
+      escBase.address!,
+      o.fund.escrowNative,
+    );
+    await fundStep(
+      "fundEscrowUnichain",
+      unichain,
+      PAYMENT_CHAINS[1].callbackProxy,
+      escUni.address!,
+      o.fund.escrowNative,
+    );
   }
 
   /* ------------------------------------------------------------------------- 5. manifest */
-  const codeHash = async (c: DeployChain, a: Address) => keccak256((await c.pub.getCode({ address: a }))!);
+  const codeHash = async (c: DeployChain, a: Address) =>
+    keccak256((await c.pub.getCode({ address: a }))!);
   const rec = async (c: DeployChain, s: StepState) => ({
     address: s.address!,
     deployTx: s.tx!,
@@ -253,9 +338,20 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
     deployBlockHash: s.blockHash!,
     deployedAt: NOW(),
     runtimeCodeHash: await codeHash(c, s.address!),
-    verification: { status: "unverified" as const, verifier: null, url: null, checkedAt: NOW(), note: "Run pnpm contracts:verify to submit and record source verification." },
+    verification: {
+      status: "unverified" as const,
+      verifier: null,
+      url: null,
+      checkedAt: NOW(),
+      note: "Run pnpm contracts:verify to submit and record source verification.",
+    },
   });
-  const chainRec = async (c: DeployChain, def: (typeof PAYMENT_CHAINS)[number], s: StepState, publicRef: string) => ({
+  const chainRec = async (
+    c: DeployChain,
+    def: (typeof PAYMENT_CHAINS)[number],
+    s: StepState,
+    publicRef: string,
+  ) => ({
     chainId: def.id as number,
     name: def.name,
     rpcPublicRef: publicRef,
@@ -264,7 +360,10 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
     callbackProxy: def.callbackProxy,
     token: { address: def.usdc, symbol: "USDC" as const, decimals: 6 as const },
     escrow: await rec(c, s),
-    limits: { maxLiabilityRaw: o.limits.maxLiabilityRaw.toString(), maxDepositsPerInvoice: o.limits.maxDepositsPerInvoice },
+    limits: {
+      maxLiabilityRaw: o.limits.maxLiabilityRaw.toString(),
+      maxDepositsPerInvoice: o.limits.maxDepositsPerInvoice,
+    },
   });
   const manifest = parseManifest({
     schemaVersion: 1,
@@ -295,7 +394,11 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
     },
     base: await chainRec(base, PAYMENT_CHAINS[0], escBase, o.rpcPublicRefs.base),
     unichain: await chainRec(unichain, PAYMENT_CHAINS[1], escUni, o.rpcPublicRefs.unichain),
-    gasProfile: { ...o.gasProfile, measuredAt: null, note: "Initial limits. Replace with measured values after the live primitive runs." },
+    gasProfile: {
+      ...o.gasProfile,
+      measuredAt: null,
+      note: "Initial limits. Replace with measured values after the live primitive runs.",
+    },
     funding: {
       initialCoordinatorLReact: o.fund.lreact.toString(),
       initialEscrowNativeBase: o.fund.escrowNative.toString(),

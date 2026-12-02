@@ -15,7 +15,10 @@ import { describeWalletError, useWalletTx } from "../lib/wallet-tx";
 export function RetryOperationButton({ opId }: { opId: string }) {
   const { coordinator } = useDeployment();
   const sendTx = useWalletTx();
-  const [state, setState] = useState<{ kind: "idle" | "busy" | "done" | "error"; message?: string }>({ kind: "idle" });
+  const [state, setState] = useState<{
+    kind: "idle" | "busy" | "done" | "error";
+    message?: string;
+  }>({ kind: "idle" });
   return (
     <div className="space-y-2">
       <Button
@@ -25,8 +28,27 @@ export function RetryOperationButton({ opId }: { opId: string }) {
         onClick={async () => {
           setState({ kind: "busy" });
           try {
-            const r = await sendTx({ chainId: LASNA_ID, to: coordinator!, data: encodeFunctionData({ abi: invoiceCoordinatorAbi, functionName: "retryOperation", args: [opId as `0x${string}`] }) });
-            setState(r.status === "success" ? { kind: "done", message: "Retry requested. The original settlement decision will not change." } : { kind: "error", message: "The retry was rejected by the contract. It may be too early or outside the allowed retry budget." });
+            const r = await sendTx({
+              chainId: LASNA_ID,
+              to: coordinator!,
+              data: encodeFunctionData({
+                abi: invoiceCoordinatorAbi,
+                functionName: "retryOperation",
+                args: [opId as `0x${string}`],
+              }),
+            });
+            setState(
+              r.status === "success"
+                ? {
+                    kind: "done",
+                    message: "Retry requested. The original settlement decision will not change.",
+                  }
+                : {
+                    kind: "error",
+                    message:
+                      "The retry was rejected by the contract. It may be too early or outside the allowed retry budget.",
+                  },
+            );
           } catch (e) {
             setState({ kind: "error", message: describeWalletError(e, LASNA_ID).message });
           }
@@ -34,7 +56,14 @@ export function RetryOperationButton({ opId }: { opId: string }) {
       >
         Retry the recorded action
       </Button>
-      {state.message ? <p role={state.kind === "error" ? "alert" : "status"} className={`text-sm ${state.kind === "error" ? "font-medium text-red" : "text-ink-2"}`}>{state.message}</p> : null}
+      {state.message ? (
+        <p
+          role={state.kind === "error" ? "alert" : "status"}
+          className={`text-sm ${state.kind === "error" ? "font-medium text-red" : "text-ink-2"}`}
+        >
+          {state.message}
+        </p>
+      ) : null}
     </div>
   );
 }

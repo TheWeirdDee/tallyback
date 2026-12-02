@@ -41,7 +41,13 @@ export function buildOpenApi(info: { title: string; version: string; serverUrl: 
       parameters: [
         ...paramsFrom(r.params, "path"),
         ...paramsFrom(r.query, "query"),
-        ...(r.headers ?? []).map((h) => ({ name: h.name, in: "header", required: h.required, description: h.description, schema: { type: "string" } })),
+        ...(r.headers ?? []).map((h) => ({
+          name: h.name,
+          in: "header",
+          required: h.required,
+          description: h.description,
+          schema: { type: "string" },
+        })),
       ],
       responses: {
         [String(r.status)]:
@@ -49,26 +55,85 @@ export function buildOpenApi(info: { title: string; version: string; serverUrl: 
             ? { description: "No content" }
             : isRaw
               ? { description: "File or stream" }
-              : { description: "Success", content: { "application/json": { schema: { type: "object", properties: { data: schemaOf(r.response, "output"), meta: schemaOf(meta, "output") }, required: ["data", "meta"] } } } },
-        "400": { description: "Invalid request", content: { "application/json": { schema: schemaOf(errorEnvelope, "output") } } },
-        ...(r.auth === "public" ? {} : { "401": { description: "Not authenticated" }, "403": { description: "Forbidden" }, "404": { description: "Not found or not in your workspace" } }),
+              : {
+                  description: "Success",
+                  content: {
+                    "application/json": {
+                      schema: {
+                        type: "object",
+                        properties: {
+                          data: schemaOf(r.response, "output"),
+                          meta: schemaOf(meta, "output"),
+                        },
+                        required: ["data", "meta"],
+                      },
+                    },
+                  },
+                },
+        "400": {
+          description: "Invalid request",
+          content: { "application/json": { schema: schemaOf(errorEnvelope, "output") } },
+        },
+        ...(r.auth === "public"
+          ? {}
+          : {
+              "401": { description: "Not authenticated" },
+              "403": { description: "Forbidden" },
+              "404": { description: "Not found or not in your workspace" },
+            }),
         "429": { description: "Rate limited; see Retry-After" },
       },
     };
-    if (r.body) op.requestBody = { required: true, content: { "application/json": { schema: schemaOf(r.body, "input") } } };
+    if (r.body)
+      op.requestBody = {
+        required: true,
+        content: { "application/json": { schema: schemaOf(r.body, "input") } },
+      };
     (paths[path] ??= {})[method] = op;
   }
-  paths["/healthz"] = { get: { summary: "Process liveness", tags: ["System"], responses: { "200": { description: "Alive" } } } };
-  paths["/readyz"] = { get: { summary: "Readiness: database reachable and indexer fresh", tags: ["System"], responses: { "200": { description: "Ready" }, "503": { description: "Not ready" } } } };
+  paths["/healthz"] = {
+    get: {
+      summary: "Process liveness",
+      tags: ["System"],
+      responses: { "200": { description: "Alive" } },
+    },
+  };
+  paths["/readyz"] = {
+    get: {
+      summary: "Readiness: database reachable and indexer fresh",
+      tags: ["System"],
+      responses: { "200": { description: "Ready" }, "503": { description: "Not ready" } },
+    },
+  };
   return {
     openapi: "3.1.0",
-    info: { title: info.title, version: info.version, description: "Tallyback API. Testnet only. The server never signs or spends: every financial action is an unsigned transaction for the user's wallet." },
+    info: {
+      title: info.title,
+      version: info.version,
+      description:
+        "Tallyback API. Testnet only. The server never signs or spends: every financial action is an unsigned transaction for the user's wallet.",
+    },
     servers: [{ url: info.serverUrl }],
-    paths: Object.fromEntries(Object.entries(paths).map(([p, v]) => [p === "/healthz" || p === "/readyz" ? p : `/api/v1${p}`, v])),
+    paths: Object.fromEntries(
+      Object.entries(paths).map(([p, v]) => [
+        p === "/healthz" || p === "/readyz" ? p : `/api/v1${p}`,
+        v,
+      ]),
+    ),
     components: {
       securitySchemes: {
-        cookieAuth: { type: "apiKey", in: "cookie", name: "tb_session", description: "Wallet session from POST /auth/verify. Mutations also need X-CSRF-Token and a matching Origin." },
-        bearerAuth: { type: "http", scheme: "bearer", description: "Scoped API key: tbk_<prefix>_<secret>." },
+        cookieAuth: {
+          type: "apiKey",
+          in: "cookie",
+          name: "tb_session",
+          description:
+            "Wallet session from POST /auth/verify. Mutations also need X-CSRF-Token and a matching Origin.",
+        },
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          description: "Scoped API key: tbk_<prefix>_<secret>.",
+        },
       },
     },
   };

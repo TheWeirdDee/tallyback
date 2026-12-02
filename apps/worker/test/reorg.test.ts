@@ -76,12 +76,27 @@ afterAll(async () => {
 
 describe("reorg handling", () => {
   it("rewinds, keeps orphaned events as evidence, reports a settlement review, then re-settles under a new event id", async () => {
-    const [u] = await db.db.insert(users).values({ wallet: dn.accounts.merchant.address.toLowerCase() }).returning();
-    const [w] = await db.db.insert(workspaces).values({ ownerId: u!.id, name: "R", slug: "r-ws" }).returning();
-    await db.db.insert(webhooks).values({ workspaceId: w!.id, url: "http://127.0.0.1:9/never", events: ["*"], secretEnc: encryptSecret("s", KEY) });
+    const [u] = await db.db
+      .insert(users)
+      .values({ wallet: dn.accounts.merchant.address.toLowerCase() })
+      .returning();
+    const [w] = await db.db
+      .insert(workspaces)
+      .values({ ownerId: u!.id, name: "R", slug: "r-ws" })
+      .returning();
+    await db.db.insert(webhooks).values({
+      workspaceId: w!.id,
+      url: "http://127.0.0.1:9/never",
+      events: ["*"],
+      secretEnc: encryptSecret("s", KEY),
+    });
 
     const terms = buildTerms(dn, { amountRaw: 10n * USDC });
-    const invoiceId = computeInvoiceId({ coordinator: dn.manifest.lasna.coordinator.address as Address, merchant: terms.merchant, salt: terms.salt });
+    const invoiceId = computeInvoiceId({
+      coordinator: dn.manifest.lasna.coordinator.address as Address,
+      merchant: terms.merchant,
+      salt: terms.salt,
+    });
     await db.db.insert(invoices).values({
       workspaceId: w!.id,
       publicId: "pub_reorg",
@@ -105,16 +120,27 @@ describe("reorg handling", () => {
     await registerInvoice(dn, terms);
     await tx.settle();
     await worker.catchUp();
-    expect((await db.db.select().from(invoices).where(eq(invoices.onchainId, invoiceId)))[0]!.phase).toBe(InvoicePhase.Open);
+    expect(
+      (await db.db.select().from(invoices).where(eq(invoices.onchainId, invoiceId)))[0]!.phase,
+    ).toBe(InvoicePhase.Open);
 
     const snap = await dn.snapshot();
 
     // Settle on Base and let the worker index it.
     const inv = await getInvoice(dn, invoiceId);
-    await approveAndDeposit(dn, BASE_SEPOLIA_ID, dn.accounts.payerA, invoiceId, inv.termsHash, 10n * USDC);
+    await approveAndDeposit(
+      dn,
+      BASE_SEPOLIA_ID,
+      dn.accounts.payerA,
+      invoiceId,
+      inv.termsHash,
+      10n * USDC,
+    );
     await tx.settle();
     await worker.catchUp();
-    expect((await db.db.select().from(invoices).where(eq(invoices.onchainId, invoiceId)))[0]!.phase).toBe(InvoicePhase.Committed);
+    expect(
+      (await db.db.select().from(invoices).where(eq(invoices.onchainId, invoiceId)))[0]!.phase,
+    ).toBe(InvoicePhase.Committed);
     const settled1 = await db.db.select().from(outbox).where(eq(outbox.type, "invoice.settled"));
     expect(settled1).toHaveLength(1);
 
@@ -126,31 +152,50 @@ describe("reorg handling", () => {
     const row = (await db.db.select().from(invoices).where(eq(invoices.onchainId, invoiceId)))[0]!;
     expect(row.phase, "projection returns to the canonical state").toBe(InvoicePhase.Open);
     expect(row.winnerDepositId).toBeNull();
-    expect(await db.db.select().from(deposits).where(eq(deposits.invoiceOnchainId, invoiceId))).toHaveLength(0);
+    expect(
+      await db.db.select().from(deposits).where(eq(deposits.invoiceOnchainId, invoiceId)),
+    ).toHaveLength(0);
     // Orphaned events are retained as evidence, flagged non-canonical.
     const orphaned = await db.db.select().from(chainEvents).where(eq(chainEvents.canonical, false));
     expect(orphaned.length).toBeGreaterThan(0);
-    expect((await db.db.select().from(projectionConflicts).where(eq(projectionConflicts.type, "REORG"))).length).toBeGreaterThan(0);
+    expect(
+      (await db.db.select().from(projectionConflicts).where(eq(projectionConflicts.type, "REORG")))
+        .length,
+    ).toBeGreaterThan(0);
     // A webhook already sent cannot be recalled, so a correction is emitted instead.
-    const reviews = await db.db.select().from(outbox).where(eq(outbox.type, "invoice.settlement_review"));
+    const reviews = await db.db
+      .select()
+      .from(outbox)
+      .where(eq(outbox.type, "invoice.settlement_review"));
     expect(reviews).toHaveLength(1);
 
     // The invoice can settle again on the new canonical chain, under a different winner and event id.
     tx = new Transport(dn);
     await tx.start();
     const inv2 = await getInvoice(dn, invoiceId);
-    await approveAndDeposit(dn, UNICHAIN_SEPOLIA_ID, dn.accounts.payerB, invoiceId, inv2.termsHash, 10n * USDC);
+    await approveAndDeposit(
+      dn,
+      UNICHAIN_SEPOLIA_ID,
+      dn.accounts.payerB,
+      invoiceId,
+      inv2.termsHash,
+      10n * USDC,
+    );
     await tx.settle();
     await worker.catchUp();
-    const after = (await db.db.select().from(invoices).where(eq(invoices.onchainId, invoiceId)))[0]!;
+    const after = (
+      await db.db.select().from(invoices).where(eq(invoices.onchainId, invoiceId))
+    )[0]!;
     expect(after.phase).toBe(InvoicePhase.Committed);
     expect(Number(after.acceptedChainId)).toBe(UNICHAIN_SEPOLIA_ID);
     const settledAll = await db.db.select().from(outbox).where(eq(outbox.type, "invoice.settled"));
     expect(settledAll).toHaveLength(2);
     expect(new Set(settledAll.map((s) => s.eventId)).size).toBe(2);
     // No second settlement ever exists in the current canonical projection.
-    const current = await db.db.select().from(deposits).where(eq(deposits.invoiceOnchainId, invoiceId));
+    const current = await db.db
+      .select()
+      .from(deposits)
+      .where(eq(deposits.invoiceOnchainId, invoiceId));
     expect(current.filter((d) => d.decision === 1)).toHaveLength(1);
   }, 120_000);
 });
-

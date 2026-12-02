@@ -3,7 +3,16 @@ import { desc, eq, and, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { isAddress, type Address, type Hex } from "viem";
 import { z } from "zod";
-import { checkpoints, deposits, evidenceRuns, healthSnapshots, invoices, operations, projectionConflicts, invoiceChains } from "@tallyback/database";
+import {
+  checkpoints,
+  deposits,
+  evidenceRuns,
+  healthSnapshots,
+  invoices,
+  operations,
+  projectionConflicts,
+  invoiceChains,
+} from "@tallyback/database";
 import {
   FAUCETS,
   PAYMENT_CHAINS,
@@ -18,7 +27,15 @@ import {
 } from "@tallyback/shared";
 import { erc20Abi, invoiceEscrowAbi } from "@tallyback/shared/abi";
 import type { AppContext } from "../context";
-import { approveCalldata, clientFor, depositCalldata, manifestChain, readLocalPhase, readOnchainInvoice, coordinatorAddress } from "../lib/chain";
+import {
+  approveCalldata,
+  clientFor,
+  depositCalldata,
+  manifestChain,
+  readLocalPhase,
+  readOnchainInvoice,
+  coordinatorAddress,
+} from "../lib/chain";
 import { badRequest, notFound } from "../lib/errors";
 import { explorerRef } from "../lib/invoice-view";
 import { renderDocument, type PdfLine } from "../lib/pdf";
@@ -77,7 +94,10 @@ async function indexerAgeSeconds(c: AppContext): Promise<number | null> {
   return Math.max(0, Math.floor((c.now().getTime() - oldest) / 1000));
 }
 
-export async function buildPublicInvoice(c: AppContext, row: InvRow): Promise<z.infer<typeof publicInvoice>> {
+export async function buildPublicInvoice(
+  c: AppContext,
+  row: InvRow,
+): Promise<z.infer<typeof publicInvoice>> {
   const now = c.now();
   const age = await indexerAgeSeconds(c);
   let stale = age === null || age > 60;
@@ -85,7 +105,13 @@ export async function buildPublicInvoice(c: AppContext, row: InvRow): Promise<z.
   let phase = row.phase;
   let openMaskOk = false;
   const options: z.infer<typeof chainOption>[] = [];
-  const chains = await c.db.db.select().from(invoiceChains).where(eq(invoiceChains.invoiceId, row.id));
+  const chains = (
+    await c.db.db.select().from(invoiceChains).where(eq(invoiceChains.invoiceId, row.id))
+  ).sort(
+    (a, b) =>
+      (PAYMENT_CHAINS.find((p) => p.id === Number(a.chainId))?.index ?? 0) -
+      (PAYMENT_CHAINS.find((p) => p.id === Number(b.chainId))?.index ?? 0),
+  );
 
   if (row.lifecycle === "REGISTERED" && row.onchainId) {
     try {
@@ -97,8 +123,10 @@ export async function buildPublicInvoice(c: AppContext, row: InvRow): Promise<z.
         Number(chain.terms.expiresAt) === Math.floor(row.expiresAt.getTime() / 1000) &&
         Number(chain.terms.chainMask) === row.chainMask &&
         chain.terms.merchant.toLowerCase() === row.merchant &&
-        chain.terms.baseRecipient.toLowerCase() === (row.recipientBase ?? "0x0000000000000000000000000000000000000000") &&
-        chain.terms.unichainRecipient.toLowerCase() === (row.recipientUnichain ?? "0x0000000000000000000000000000000000000000");
+        chain.terms.baseRecipient.toLowerCase() ===
+          (row.recipientBase ?? "0x0000000000000000000000000000000000000000") &&
+        chain.terms.unichainRecipient.toLowerCase() ===
+          (row.recipientUnichain ?? "0x0000000000000000000000000000000000000000");
       verification = chain.phase === 0 ? "NOT_REGISTERED" : sameTerms ? "MATCH" : "MISMATCH";
       let allLocalOpen = true;
       for (const ch of chains) {
@@ -108,7 +136,8 @@ export async function buildPublicInvoice(c: AppContext, row: InvRow): Promise<z.
         try {
           const lp = await readLocalPhase(c, def, row.onchainId as Hex);
           localPhase = lp.phase;
-          if (lp.phase !== 2 || lp.termsHash.toLowerCase() !== (row.termsHash ?? "").toLowerCase()) allLocalOpen = false;
+          if (lp.phase !== 2 || lp.termsHash.toLowerCase() !== (row.termsHash ?? "").toLowerCase())
+            allLocalOpen = false;
         } catch {
           allLocalOpen = false;
           stale = true;
@@ -133,23 +162,47 @@ export async function buildPublicInvoice(c: AppContext, row: InvRow): Promise<z.
     for (const ch of chains) {
       const def = PAYMENT_CHAINS.find((p) => p.id === Number(ch.chainId))!;
       const mc = manifestChain(c.manifest, def.id)!;
-      options.push({ chainId: def.id, name: def.name, nativeSymbol: def.nativeSymbol, token: { address: mc.token.address.toLowerCase(), symbol: "USDC", decimals: 6 }, escrow: mc.escrow.address.toLowerCase(), recipient: ch.recipient, localPhase: 0, explorer: def.explorer });
+      options.push({
+        chainId: def.id,
+        name: def.name,
+        nativeSymbol: def.nativeSymbol,
+        token: { address: mc.token.address.toLowerCase(), symbol: "USDC", decimals: 6 },
+        escrow: mc.escrow.address.toLowerCase(),
+        recipient: ch.recipient,
+        localPhase: 0,
+        explorer: def.explorer,
+      });
     }
   }
 
+  // A committed invoice is PAID only once a release is confirmed on the destination network.
+  const releaseApplied = row.onchainId
+    ? (
+        await c.db.db
+          .select({ r: deposits.releasedConfirmedRaw, d: deposits.decision })
+          .from(deposits)
+          .where(eq(deposits.invoiceOnchainId, row.onchainId))
+      ).some((d) => d.d === 1 && BigInt(d.r) > 0n)
+    : false;
   const facts = {
     phase,
     chainMask: row.chainMask,
     openAckMask: openMaskOk ? row.chainMask : row.openAckMask,
     expiresAt: BigInt(Math.floor(row.expiresAt.getTime() / 1000)),
     nowSeconds: BigInt(Math.floor(now.getTime() / 1000)),
-    releaseApplied: false,
+    releaseApplied,
     releasePending: false,
     refundsPending: 0,
   };
-  const status = row.lifecycle === "DRAFT" ? "DRAFT" : verification === "UNAVAILABLE" ? "UNKNOWN" : invoiceDisplayStatus(facts);
+  const status =
+    row.lifecycle === "DRAFT"
+      ? "DRAFT"
+      : verification === "UNAVAILABLE"
+        ? "UNKNOWN"
+        : invoiceDisplayStatus(facts);
   // Payment is offered only when the chain itself shows an open invoice whose terms equal ours.
-  const payable = verification === "MATCH" && openMaskOk && isPayable({ ...facts, openAckMask: row.chainMask });
+  const payable =
+    verification === "MATCH" && openMaskOk && isPayable({ ...facts, openAckMask: row.chainMask });
   return {
     publicId: row.publicId,
     reference: row.reference,
@@ -199,7 +252,18 @@ const publicDeposit = z.object({
 });
 
 async function loadPublicDeposit(c: AppContext, row: InvRow, depositId: string) {
-  const d = (await c.db.db.select().from(deposits).where(and(eq(deposits.depositId, depositId.toLowerCase()), eq(deposits.invoiceOnchainId, row.onchainId ?? "none"))).limit(1))[0];
+  const d = (
+    await c.db.db
+      .select()
+      .from(deposits)
+      .where(
+        and(
+          eq(deposits.depositId, depositId.toLowerCase()),
+          eq(deposits.invoiceOnchainId, row.onchainId ?? "none"),
+        ),
+      )
+      .limit(1)
+  )[0];
   if (!d) throw notFound("No deposit with this id was found for this invoice.");
   const ops = await c.db.db.select().from(operations).where(eq(operations.depositId, d.depositId));
   const rel = ops.find((o) => o.kind === 4 && o.appliedResult === 1 && o.appliedTx);
@@ -207,10 +271,16 @@ async function loadPublicDeposit(c: AppContext, row: InvRow, depositId: string) 
   return { d, rel, ref };
 }
 
-function toPublicDeposit(c: AppContext, row: InvRow, x: Awaited<ReturnType<typeof loadPublicDeposit>>, invoiceStatus: string): z.infer<typeof publicDeposit> {
+function toPublicDeposit(
+  c: AppContext,
+  row: InvRow,
+  x: Awaited<ReturnType<typeof loadPublicDeposit>>,
+  invoiceStatus: string,
+): z.infer<typeof publicDeposit> {
   const { d, rel, ref } = x;
   const cid = Number(d.chainId);
-  const remaining = BigInt(d.receivedRaw) - BigInt(d.releasedConfirmedRaw) - BigInt(d.refundedConfirmedRaw);
+  const remaining =
+    BigInt(d.receivedRaw) - BigInt(d.releasedConfirmedRaw) - BigInt(d.refundedConfirmedRaw);
   const dec = d.decision === 1 ? "ACCEPT" : d.decision === 2 ? "REFUND" : "NONE";
   return {
     depositId: d.depositId as Hex,
@@ -223,16 +293,35 @@ function toPublicDeposit(c: AppContext, row: InvRow, x: Awaited<ReturnType<typeo
     status: d.status,
     decision: dec,
     reason: REASON_NAMES[d.reason] ?? "None",
-    reasonLabel: d.decision === 0 ? "Waiting for Reactive to decide" : d.decision === 1 ? "This deposit settled the invoice" : d.reason === 2 ? "Another deposit settled this invoice first" : d.reason === 3 ? "The amount was less than the invoice total" : d.reason === 4 ? "It reached the settlement coordinator after the invoice expired" : d.reason === 5 ? "The merchant cancelled the invoice" : "Not accepted",
+    reasonLabel:
+      d.decision === 0
+        ? "Waiting for Reactive to decide"
+        : d.decision === 1
+          ? "This deposit settled the invoice"
+          : d.reason === 2
+            ? "Another deposit settled this invoice first"
+            : d.reason === 3
+              ? "The amount was less than the invoice total"
+              : d.reason === 4
+                ? "It reached the settlement coordinator after the invoice expired"
+                : d.reason === 5
+                  ? "The merchant cancelled the invoice"
+                  : "Not accepted",
     releaseAmountRaw: d.releaseAmountRaw,
     refundAmountRaw: d.refundAmountRaw,
     releasedConfirmedRaw: d.releasedConfirmedRaw,
     refundedConfirmedRaw: d.refundedConfirmedRaw,
     remainingEscrowRaw: remaining.toString(),
     sourceTx: { hash: d.sourceTx as Hex, explorerUrl: explorerRef(cid, d.sourceTx) },
-    decisionTx: d.decisionTx ? { hash: d.decisionTx as Hex, explorerUrl: explorerRef(5318007, d.decisionTx) } : null,
-    releaseTx: rel?.appliedTx ? { hash: rel.appliedTx as Hex, explorerUrl: explorerRef(cid, rel.appliedTx) } : null,
-    refundTx: ref?.appliedTx ? { hash: ref.appliedTx as Hex, explorerUrl: explorerRef(cid, ref.appliedTx) } : null,
+    decisionTx: d.decisionTx
+      ? { hash: d.decisionTx as Hex, explorerUrl: explorerRef(5318007, d.decisionTx) }
+      : null,
+    releaseTx: rel?.appliedTx
+      ? { hash: rel.appliedTx as Hex, explorerUrl: explorerRef(cid, rel.appliedTx) }
+      : null,
+    refundTx: ref?.appliedTx
+      ? { hash: ref.appliedTx as Hex, explorerUrl: explorerRef(cid, ref.appliedTx) }
+      : null,
     invoiceStatus,
     asOf: c.now().toISOString(),
   };
@@ -256,7 +345,8 @@ const healthChain = z.object({
 });
 
 export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): void {
-  const limit = (c: AppContext, req: { ip: string }, kind: "publicRead" | "publicPrepare") => c.limiter.hit(`${kind}:${req.ip}`, LIMITS[kind].limit, LIMITS[kind].window);
+  const limit = (c: AppContext, req: { ip: string }, kind: "publicRead" | "publicPrepare") =>
+    c.limiter.hit(`${kind}:${req.ip}`, LIMITS[kind].limit, LIMITS[kind].window);
 
   defineRoute(app, ctx, {
     method: "GET",
@@ -288,7 +378,16 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
       balanceRaw: rawAmount,
       allowanceRaw: rawAmount,
       needsApproval: z.boolean(),
-      steps: z.array(z.object({ type: z.enum(["approve", "deposit"]), to: addressSchema, data: z.string(), value: z.literal("0"), simulated: z.enum(["OK", "FAILED", "REQUIRES_APPROVAL", "SKIPPED"]), simulationNote: z.string().nullable() })),
+      steps: z.array(
+        z.object({
+          type: z.enum(["approve", "deposit"]),
+          to: addressSchema,
+          data: z.string(),
+          value: z.literal("0"),
+          simulated: z.enum(["OK", "FAILED", "REQUIRES_APPROVAL", "SKIPPED"]),
+          simulationNote: z.string().nullable(),
+        }),
+      ),
       warnings: z.array(z.string()),
       outcomePreview: z.enum(["EXACT", "PARTIAL", "EXCESS"]),
     }),
@@ -298,20 +397,44 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
       const view = await buildPublicInvoice(c, row);
       if (!view.payable) throw badRequest("This invoice is not accepting payments right now.");
       const opt = view.chainOptions.find((o) => o.chainId === body.chainId);
-      if (!opt) throw badRequest("Choose one of the networks offered for this invoice.", { chainId: "Unsupported network for this invoice." });
-      if (!isAddress(body.payer)) throw badRequest("Enter a valid wallet address.", { payer: "Invalid address." });
+      if (!opt)
+        throw badRequest("Choose one of the networks offered for this invoice.", {
+          chainId: "Unsupported network for this invoice.",
+        });
+      if (!isAddress(body.payer))
+        throw badRequest("Enter a valid wallet address.", { payer: "Invalid address." });
       const amount = parseRaw(body.amountRaw);
-      if (amount === null || amount < MIN_DEPOSIT_RAW || amount > MAX_DEPOSIT_RAW) throw badRequest("The deposit amount is out of range.", { amountRaw: "Enter an amount from 0.000001 to 100,000 USDC." });
+      if (amount === null || amount < MIN_DEPOSIT_RAW || amount > MAX_DEPOSIT_RAW)
+        throw badRequest("The deposit amount is out of range.", {
+          amountRaw: "Enter an amount from 0.000001 to 100,000 USDC.",
+        });
       const client = clientFor(c, body.chainId);
       const payer = body.payer as Address;
       const token = opt.token.address as Address;
       const escrow = opt.escrow as Address;
       const [balance, allowance] = await Promise.all([
-        client.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [payer] }),
-        client.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [payer, escrow] }),
+        client.readContract({
+          address: token,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [payer],
+        }),
+        client.readContract({
+          address: token,
+          abi: erc20Abi,
+          functionName: "allowance",
+          args: [payer, escrow],
+        }),
       ]);
       const needsApproval = allowance < amount;
-      const steps: { type: "approve" | "deposit"; to: string; data: string; value: "0"; simulated: "OK" | "FAILED" | "REQUIRES_APPROVAL" | "SKIPPED"; simulationNote: string | null }[] = [];
+      const steps: {
+        type: "approve" | "deposit";
+        to: string;
+        data: string;
+        value: "0";
+        simulated: "OK" | "FAILED" | "REQUIRES_APPROVAL" | "SKIPPED";
+        simulationNote: string | null;
+      }[] = [];
       const warnings: string[] = [];
       if (balance < amount) warnings.push("INSUFFICIENT_TOKEN_BALANCE");
       const due = BigInt(row.amountRaw);
@@ -319,14 +442,27 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
       if (amount > due) warnings.push("EXCESS_RETURNED");
 
       if (needsApproval) {
-        steps.push({ type: "approve", to: token, data: approveCalldata(escrow, amount), value: "0", simulated: "SKIPPED", simulationNote: null });
+        steps.push({
+          type: "approve",
+          to: token,
+          data: approveCalldata(escrow, amount),
+          value: "0",
+          simulated: "SKIPPED",
+          simulationNote: null,
+        });
       }
       const depositData = depositCalldata(row.onchainId as Hex, amount, row.termsHash as Hex);
       let sim: "OK" | "FAILED" | "REQUIRES_APPROVAL" = "REQUIRES_APPROVAL";
       let note: string | null = "Simulated after the approval is confirmed.";
       if (!needsApproval) {
         try {
-          await client.simulateContract({ address: escrow, abi: invoiceEscrowAbi, functionName: "deposit", args: [row.onchainId as Hex, amount, row.termsHash as Hex], account: payer });
+          await client.simulateContract({
+            address: escrow,
+            abi: invoiceEscrowAbi,
+            functionName: "deposit",
+            args: [row.onchainId as Hex, amount, row.termsHash as Hex],
+            account: payer,
+          });
           sim = "OK";
           note = null;
         } catch (e) {
@@ -335,34 +471,89 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
           warnings.push("DEPOSIT_SIMULATION_FAILED");
         }
       }
-      steps.push({ type: "deposit", to: escrow, data: depositData, value: "0", simulated: sim, simulationNote: note });
-      return { status: 200, data: { chainId: body.chainId, amountRaw: amount.toString(), balanceRaw: balance.toString(), allowanceRaw: allowance.toString(), needsApproval, steps, warnings, outcomePreview: amount === due ? ("EXACT" as const) : amount < due ? ("PARTIAL" as const) : ("EXCESS" as const) } };
+      steps.push({
+        type: "deposit",
+        to: escrow,
+        data: depositData,
+        value: "0",
+        simulated: sim,
+        simulationNote: note,
+      });
+      return {
+        status: 200,
+        data: {
+          chainId: body.chainId,
+          amountRaw: amount.toString(),
+          balanceRaw: balance.toString(),
+          allowanceRaw: allowance.toString(),
+          needsApproval,
+          steps,
+          warnings,
+          outcomePreview:
+            amount === due
+              ? ("EXACT" as const)
+              : amount < due
+                ? ("PARTIAL" as const)
+                : ("EXCESS" as const),
+        },
+      };
     },
   });
 
   defineRoute(app, ctx, {
     method: "POST",
     path: "/public/invoices/{publicId}/transaction-hint",
-    summary: "Report a deposit transaction hash so the page can reconcile it; never marks anything paid",
+    summary:
+      "Report a deposit transaction hash so the page can reconcile it; never marks anything paid",
     tags: ["Public"],
     auth: "public",
     params: publicId,
     body: z.object({ chainId: chainIdSchema, txHash: hash32 }),
     status: 202,
-    response: z.object({ onChain: z.enum(["FOUND", "NOT_FOUND", "REVERTED", "NOT_FOR_THIS_INVOICE"]), indexed: z.boolean(), depositId: hash32.nullable() }),
+    response: z.object({
+      onChain: z.enum(["FOUND", "NOT_FOUND", "REVERTED", "NOT_FOR_THIS_INVOICE"]),
+      indexed: z.boolean(),
+      depositId: hash32.nullable(),
+    }),
     handler: async ({ app: c, req, params, body }) => {
       await limit(c, req, "publicPrepare");
       const row = await loadByPublicId(c, params.publicId);
-      if (!PAYMENT_CHAINS.some((p) => p.id === body.chainId)) throw badRequest("Unsupported network", { chainId: "Unsupported network." });
+      if (!PAYMENT_CHAINS.some((p) => p.id === body.chainId))
+        throw badRequest("Unsupported network", { chainId: "Unsupported network." });
       const mc = manifestChain(c.manifest, body.chainId)!;
-      const receipt = await clientFor(c, body.chainId).getTransactionReceipt({ hash: body.txHash as Hex }).catch(() => null);
-      if (!receipt) return { status: 202, data: { onChain: "NOT_FOUND" as const, indexed: false, depositId: null } };
-      if (receipt.status !== "success") return { status: 202, data: { onChain: "REVERTED" as const, indexed: false, depositId: null } };
+      const receipt = await clientFor(c, body.chainId)
+        .getTransactionReceipt({ hash: body.txHash as Hex })
+        .catch(() => null);
+      if (!receipt)
+        return {
+          status: 202,
+          data: { onChain: "NOT_FOUND" as const, indexed: false, depositId: null },
+        };
+      if (receipt.status !== "success")
+        return {
+          status: 202,
+          data: { onChain: "REVERTED" as const, indexed: false, depositId: null },
+        };
       const { DEPOSIT_RECEIVED_TOPIC } = await import("@tallyback/shared");
-      const log = receipt.logs.find((l) => l.address.toLowerCase() === mc.escrow.address.toLowerCase() && l.topics[0] === DEPOSIT_RECEIVED_TOPIC && l.topics[1]?.toLowerCase() === (row.onchainId ?? "").toLowerCase());
-      if (!log) return { status: 202, data: { onChain: "NOT_FOR_THIS_INVOICE" as const, indexed: false, depositId: null } };
+      const log = receipt.logs.find(
+        (l) =>
+          l.address.toLowerCase() === mc.escrow.address.toLowerCase() &&
+          l.topics[0] === DEPOSIT_RECEIVED_TOPIC &&
+          l.topics[1]?.toLowerCase() === (row.onchainId ?? "").toLowerCase(),
+      );
+      if (!log)
+        return {
+          status: 202,
+          data: { onChain: "NOT_FOR_THIS_INVOICE" as const, indexed: false, depositId: null },
+        };
       const depositId = log.topics[2] as Hex;
-      const indexed = !!(await c.db.db.select({ id: deposits.depositId }).from(deposits).where(eq(deposits.depositId, depositId.toLowerCase())).limit(1))[0];
+      const indexed = !!(
+        await c.db.db
+          .select({ id: deposits.depositId })
+          .from(deposits)
+          .where(eq(deposits.depositId, depositId.toLowerCase()))
+          .limit(1)
+      )[0];
       return { status: 202, data: { onChain: "FOUND" as const, indexed, depositId } };
     },
   });
@@ -379,7 +570,16 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
       await limit(c, req, "publicRead");
       const row = await loadByPublicId(c, params.publicId);
       const x = await loadPublicDeposit(c, row, params.depositId);
-      const status = invoiceDisplayStatus({ phase: row.phase, chainMask: row.chainMask, openAckMask: row.openAckMask, expiresAt: BigInt(Math.floor(row.expiresAt.getTime() / 1000)), nowSeconds: BigInt(Math.floor(c.now().getTime() / 1000)), releaseApplied: !!(x.rel), releasePending: false, refundsPending: 0 });
+      const status = invoiceDisplayStatus({
+        phase: row.phase,
+        chainMask: row.chainMask,
+        openAckMask: row.openAckMask,
+        expiresAt: BigInt(Math.floor(row.expiresAt.getTime() / 1000)),
+        nowSeconds: BigInt(Math.floor(c.now().getTime() / 1000)),
+        releaseApplied: !!x.rel,
+        releasePending: false,
+        refundsPending: 0,
+      });
       return { status: 200, data: toPublicDeposit(c, row, x, status) };
     },
   });
@@ -397,34 +597,70 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
       const row = await loadByPublicId(c, params.publicId);
       const x = await loadPublicDeposit(c, row, params.depositId);
       const dv = toPublicDeposit(c, row, x, "");
-      const pending = dv.status === "ESCROWED" || dv.status === "ACCEPTED_SETTLING" || dv.status === "REFUND_AUTHORIZED";
-      const chains = await c.db.db.select().from(invoiceChains).where(eq(invoiceChains.invoiceId, row.id));
+      const pending =
+        dv.status === "ESCROWED" ||
+        dv.status === "ACCEPTED_SETTLING" ||
+        dv.status === "REFUND_AUTHORIZED";
+      const chains = await c.db.db
+        .select()
+        .from(invoiceChains)
+        .where(eq(invoiceChains.invoiceId, row.id));
       const lines: PdfLine[] = [
         { text: `Payment receipt: ${row.reference}`, bold: true, size: 18, gap: 4 },
-        { text: pending ? "Status: PENDING. Funds have not reached their final destination yet." : `Status: ${dv.status}`, bold: true, gap: 8 },
+        {
+          text: pending
+            ? "Status: PENDING. Funds have not reached their final destination yet."
+            : `Status: ${dv.status}`,
+          bold: true,
+          gap: 8,
+        },
         { text: `Invoice id: ${row.onchainId}` },
         { text: `Merchant: ${row.merchantDisplayName ?? row.merchant}` },
-        ...chains.map((ch) => ({ text: `Merchant receiving wallet on ${chainLabel(Number(ch.chainId))}: ${ch.recipient}` })),
+        ...chains.map((ch) => ({
+          text: `Merchant receiving wallet on ${chainLabel(Number(ch.chainId))}: ${ch.recipient}`,
+        })),
         { text: "", gap: 4 },
         { text: `Amount due: ${formatUsdc(BigInt(row.amountRaw))} USDC`, bold: true },
         { text: `Deposit: ${dv.amountFormatted} on ${dv.chainName}` },
         { text: `Token: USDC (6 decimals)` },
         { text: `Sender and refund address: ${dv.payer}`, gap: 4 },
         { text: `Coordinator decision: ${dv.decision} (${dv.reasonLabel})` },
-        { text: `Released to merchant (confirmed): ${formatUsdc(BigInt(dv.releasedConfirmedRaw))} USDC` },
-        { text: `Returned to sender (confirmed): ${formatUsdc(BigInt(dv.refundedConfirmedRaw))} USDC` },
+        {
+          text: `Released to merchant (confirmed): ${formatUsdc(BigInt(dv.releasedConfirmedRaw))} USDC`,
+        },
+        {
+          text: `Returned to sender (confirmed): ${formatUsdc(BigInt(dv.refundedConfirmedRaw))} USDC`,
+        },
         { text: `Remaining in escrow: ${formatUsdc(BigInt(dv.remainingEscrowRaw))} USDC`, gap: 6 },
         { text: `Deposit transaction: ${dv.sourceTx.hash}` },
         { text: `Deposit time (origin chain, UTC): ${dv.depositedAt}` },
-        ...(dv.decisionTx ? [{ text: `Decision transaction (Reactive Lasna): ${dv.decisionTx.hash}` }] : []),
+        ...(dv.decisionTx
+          ? [{ text: `Decision transaction (Reactive Lasna): ${dv.decisionTx.hash}` }]
+          : []),
         ...(dv.releaseTx ? [{ text: `Release transaction: ${dv.releaseTx.hash}` }] : []),
         ...(dv.refundTx ? [{ text: `Refund transaction: ${dv.refundTx.hash}` }] : []),
         { text: "", gap: 6 },
-        { text: `Generated from on-chain records as of ${c.now().toISOString()} (UTC). No guarantee is made beyond those records.` },
-        { text: "Testnet only. These tokens have no monetary value. Network fees are not refunded.", bold: true },
+        {
+          text: `Generated from on-chain records as of ${c.now().toISOString()} (UTC). No guarantee is made beyond those records.`,
+        },
+        {
+          text: "Testnet only. These tokens have no monetary value. Network fees are not refunded.",
+          bold: true,
+        },
       ];
-      const bytes = await renderDocument(`Receipt ${row.reference}`, lines, "TESTNET - NO MONETARY VALUE");
-      reply.header("content-type", "application/pdf").header("content-disposition", `attachment; filename="receipt-${params.depositId.slice(2, 10)}.pdf"`).header("cache-control", "no-store").send(Buffer.from(bytes));
+      const bytes = await renderDocument(
+        `Receipt ${row.reference}`,
+        lines,
+        "TESTNET - NO MONETARY VALUE",
+      );
+      reply
+        .header("content-type", "application/pdf")
+        .header(
+          "content-disposition",
+          `attachment; filename="receipt-${params.depositId.slice(2, 10)}.pdf"`,
+        )
+        .header("cache-control", "no-store")
+        .send(Buffer.from(bytes));
       return { data: null, raw: true };
     },
   });
@@ -444,16 +680,34 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
       await limit(c, req, "publicRead");
       const row = await loadByPublicId(c, params.publicId);
       const ipCount = perIp.get(req.ip) ?? 0;
-      if (open >= 200 || ipCount >= 3) throw badRequest("Too many open status streams. Use polling instead.");
+      if (open >= 200 || ipCount >= 3)
+        throw badRequest("Too many open status streams. Use polling instead.");
       open++;
       perIp.set(req.ip, ipCount + 1);
-      reply.raw.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "x-accel-buffering": "no" });
+      reply.raw.writeHead(200, {
+        "content-type": "text/event-stream",
+        "cache-control": "no-store",
+        connection: "keep-alive",
+        "x-accel-buffering": "no",
+      });
       let last = "";
       const tick = async () => {
         try {
-          const fresh = (await c.db.db.select().from(invoices).where(eq(invoices.id, row.id)).limit(1))[0]!;
-          const deps = await c.db.db.select({ id: deposits.depositId, st: deposits.status }).from(deposits).where(eq(deposits.invoiceOnchainId, fresh.onchainId ?? "none"));
-          const payload = JSON.stringify({ phase: fresh.phase, openAckMask: fresh.openAckMask, deposits: deps.map((d) => ({ id: d.id, status: d.st })).sort((a, b) => a.id.localeCompare(b.id)), asOf: c.now().toISOString() });
+          const fresh = (
+            await c.db.db.select().from(invoices).where(eq(invoices.id, row.id)).limit(1)
+          )[0]!;
+          const deps = await c.db.db
+            .select({ id: deposits.depositId, st: deposits.status })
+            .from(deposits)
+            .where(eq(deposits.invoiceOnchainId, fresh.onchainId ?? "none"));
+          const payload = JSON.stringify({
+            phase: fresh.phase,
+            openAckMask: fresh.openAckMask,
+            deposits: deps
+              .map((d) => ({ id: d.id, status: d.st }))
+              .sort((a, b) => a.id.localeCompare(b.id)),
+            asOf: c.now().toISOString(),
+          });
           const key = payload.replace(/"asOf":"[^"]*"/, "");
           if (key !== last) {
             last = key;
@@ -479,7 +733,8 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
   defineRoute(app, ctx, {
     method: "GET",
     path: "/public/deployment",
-    summary: "Deployed contract addresses, limits and verification status (from the deployment manifest)",
+    summary:
+      "Deployed contract addresses, limits and verification status (from the deployment manifest)",
     tags: ["Public"],
     auth: "public",
     response: z.object({
@@ -498,7 +753,13 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
           deployBlock: z.number(),
           explorerAddressUrl: z.string(),
           explorerTxUrl: z.string(),
-          verification: z.object({ status: z.string(), verifier: z.string().nullable(), url: z.string().nullable(), checkedAt: isoDate, note: z.string().nullable() }),
+          verification: z.object({
+            status: z.string(),
+            verifier: z.string().nullable(),
+            url: z.string().nullable(),
+            checkedAt: isoDate,
+            note: z.string().nullable(),
+          }),
         }),
       ),
       limits: z.object({
@@ -511,13 +772,31 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
       }),
       cron: z.object({ interval: z.string(), topic0: hash32 }),
       callbackProxies: z.array(z.object({ chainId: z.number(), address: addressSchema })),
-      tokens: z.array(z.object({ chainId: z.number(), address: addressSchema, symbol: z.string(), decimals: z.number() })),
-      compiler: z.object({ solc: z.string(), evmVersion: z.string(), optimizerRuns: z.number(), viaIR: z.boolean() }),
+      tokens: z.array(
+        z.object({
+          chainId: z.number(),
+          address: addressSchema,
+          symbol: z.string(),
+          decimals: z.number(),
+        }),
+      ),
+      compiler: z.object({
+        solc: z.string(),
+        evmVersion: z.string(),
+        optimizerRuns: z.number(),
+        viaIR: z.boolean(),
+      }),
     }),
     handler: async ({ app: c, req }) => {
       await limit(c, req, "publicRead");
       const m = c.manifest;
-      const rec = (role: string, chainId: number, network: string, k: typeof m.lasna.coordinator, explorer: string) => ({
+      const rec = (
+        role: string,
+        chainId: number,
+        network: string,
+        k: typeof m.lasna.coordinator,
+        explorer: string,
+      ) => ({
         role,
         chainId,
         network,
@@ -536,9 +815,21 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
           generatedAt: m.generatedAt,
           environment: m.environment,
           contracts: [
-            rec("InvoiceCoordinator", 5318007, "Reactive Lasna", m.lasna.coordinator, m.lasna.explorer),
+            rec(
+              "InvoiceCoordinator",
+              5318007,
+              "Reactive Lasna",
+              m.lasna.coordinator,
+              m.lasna.explorer,
+            ),
             rec("InvoiceEscrow", m.base.chainId, m.base.name, m.base.escrow, m.base.explorer),
-            rec("InvoiceEscrow", m.unichain.chainId, m.unichain.name, m.unichain.escrow, m.unichain.explorer),
+            rec(
+              "InvoiceEscrow",
+              m.unichain.chainId,
+              m.unichain.name,
+              m.unichain.escrow,
+              m.unichain.explorer,
+            ),
           ],
           limits: {
             minDurationSeconds: m.lasna.limits.minDurationSeconds,
@@ -554,8 +845,18 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
             { chainId: m.unichain.chainId, address: m.unichain.callbackProxy.toLowerCase() },
           ],
           tokens: [
-            { chainId: m.base.chainId, address: m.base.token.address.toLowerCase(), symbol: "USDC", decimals: 6 },
-            { chainId: m.unichain.chainId, address: m.unichain.token.address.toLowerCase(), symbol: "USDC", decimals: 6 },
+            {
+              chainId: m.base.chainId,
+              address: m.base.token.address.toLowerCase(),
+              symbol: "USDC",
+              decimals: 6,
+            },
+            {
+              chainId: m.unichain.chainId,
+              address: m.unichain.token.address.toLowerCase(),
+              symbol: "USDC",
+              decimals: 6,
+            },
           ],
           compiler: m.compiler,
         },
@@ -580,16 +881,57 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
     handler: async ({ app: c, req }) => {
       await limit(c, req, "publicRead");
       const out: z.infer<typeof healthChain>[] = [];
-      const defs: { id: number; name: string }[] = [{ id: 5318007, name: "Reactive Lasna" }, ...PAYMENT_CHAINS.map((p) => ({ id: p.id, name: p.name }))];
+      const defs: { id: number; name: string }[] = [
+        { id: 5318007, name: "Reactive Lasna" },
+        ...PAYMENT_CHAINS.map((p) => ({ id: p.id, name: p.name })),
+      ];
       for (const d of defs) {
-        const snap = (await c.db.db.select().from(healthSnapshots).where(eq(healthSnapshots.chainId, BigInt(d.id))).orderBy(desc(healthSnapshots.sampledAt)).limit(1))[0];
-        out.push(evaluateHealth(d, snap ? { ok: snap.ok, data: snap.data as Record<string, unknown>, at: snap.sampledAt } : null, c.now()));
+        const snap = (
+          await c.db.db
+            .select()
+            .from(healthSnapshots)
+            .where(eq(healthSnapshots.chainId, BigInt(d.id)))
+            .orderBy(desc(healthSnapshots.sampledAt))
+            .limit(1)
+        )[0];
+        out.push(
+          evaluateHealth(
+            d,
+            snap
+              ? { ok: snap.ok, data: snap.data as Record<string, unknown>, at: snap.sampledAt }
+              : null,
+            c.now(),
+          ),
+        );
       }
       const rank = { healthy: 0, degraded: 1, unknown: 2, critical: 3 } as const;
-      const overall = out.reduce<"healthy" | "degraded" | "critical" | "unknown">((a, s) => (rank[s.status] > rank[a] ? s.status : a), "healthy");
-      const incidents = Number((await c.db.db.select({ n: sql<number>`count(*)` }).from(projectionConflicts).where(eq(projectionConflicts.status, "OPEN")))[0]!.n);
+      const overall = out.reduce<"healthy" | "degraded" | "critical" | "unknown">(
+        (a, s) => (rank[s.status] > rank[a] ? s.status : a),
+        "healthy",
+      );
+      const incidents = Number(
+        (
+          await c.db.db
+            .select({ n: sql<number>`count(*)` })
+            .from(projectionConflicts)
+            .where(eq(projectionConflicts.status, "OPEN"))
+        )[0]!.n,
+      );
       const streams = (await c.db.db.select().from(checkpoints)).length;
-      return { data: { overall, chains: out, indexer: { lagSeconds: await indexerAgeSeconds(c), streams }, openIncidents: incidents, deployment: { id: c.manifest.deploymentId, kind: c.manifest.kind, sourceCommit: c.manifest.sourceCommit }, asOf: c.now().toISOString() } };
+      return {
+        data: {
+          overall,
+          chains: out,
+          indexer: { lagSeconds: await indexerAgeSeconds(c), streams },
+          openIncidents: incidents,
+          deployment: {
+            id: c.manifest.deploymentId,
+            kind: c.manifest.kind,
+            sourceCommit: c.manifest.sourceCommit,
+          },
+          asOf: c.now().toISOString(),
+        },
+      };
     },
   });
 
@@ -615,7 +957,11 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
     response: z.array(run),
     handler: async ({ app: c, req }) => {
       await limit(c, req, "publicRead");
-      const rows = await c.db.db.select().from(evidenceRuns).orderBy(desc(evidenceRuns.startedAt)).limit(200);
+      const rows = await c.db.db
+        .select()
+        .from(evidenceRuns)
+        .orderBy(desc(evidenceRuns.startedAt))
+        .limit(200);
       return { data: rows.map(toRun) };
     },
   });
@@ -629,7 +975,13 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
     response: z.object({ run, record: z.unknown() }),
     handler: async ({ app: c, req, params }) => {
       await limit(c, req, "publicRead");
-      const r = (await c.db.db.select().from(evidenceRuns).where(eq(evidenceRuns.runId, params.runId)).limit(1))[0];
+      const r = (
+        await c.db.db
+          .select()
+          .from(evidenceRuns)
+          .where(eq(evidenceRuns.runId, params.runId))
+          .limit(1)
+      )[0];
       if (!r) throw notFound("No recorded run has this id.");
       return { data: { run: toRun(r), record: r.record } };
     },
@@ -638,7 +990,19 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
 }
 
 function toRun(r: typeof evidenceRuns.$inferSelect) {
-  return { runId: r.runId, scenario: r.scenario, status: r.status, commitSha: r.commitSha, deploymentId: r.deploymentId, startedAt: r.startedAt.toISOString(), endedAt: r.endedAt?.toISOString() ?? null, conditions: r.conditions, links: r.links, measurements: r.measurements, failures: r.failures };
+  return {
+    runId: r.runId,
+    scenario: r.scenario,
+    status: r.status,
+    commitSha: r.commitSha,
+    deploymentId: r.deploymentId,
+    startedAt: r.startedAt.toISOString(),
+    endedAt: r.endedAt?.toISOString() ?? null,
+    conditions: r.conditions,
+    links: r.links,
+    measurements: r.measurements,
+    failures: r.failures,
+  };
 }
 
 /** Pure health evaluation. Missing data is `unknown`, never green. Thresholds: warn <10 operations, critical <3 or any debt. */
@@ -647,14 +1011,52 @@ export function evaluateHealth(
   snap: { ok: boolean; data: Record<string, unknown>; at: Date } | null,
   now: Date,
 ): z.infer<typeof healthChain> {
-  const base = { chainId: def.id, name: def.name, contract: "", sampledAt: null as string | null, headBlock: null as string | null, headAgeSeconds: null as number | null, rpcLatencyMs: null as number | null, nativeBalanceWei: null as string | null, reservesWei: null as string | null, debtWei: null as string | null, estimatedOperations: null as number | null, details: null as Record<string, unknown> | null };
-  if (!snap) return { ...base, status: "unknown", reasons: ["No health sample has been recorded yet."] };
-  const d = snap.data as Record<string, unknown> & { coordinator?: Record<string, unknown>; escrow?: Record<string, unknown> };
+  const base = {
+    chainId: def.id,
+    name: def.name,
+    contract: "",
+    sampledAt: null as string | null,
+    headBlock: null as string | null,
+    headAgeSeconds: null as number | null,
+    rpcLatencyMs: null as number | null,
+    nativeBalanceWei: null as string | null,
+    reservesWei: null as string | null,
+    debtWei: null as string | null,
+    estimatedOperations: null as number | null,
+    details: null as Record<string, unknown> | null,
+  };
+  if (!snap)
+    return { ...base, status: "unknown", reasons: ["No health sample has been recorded yet."] };
+  const d = snap.data as Record<string, unknown> & {
+    coordinator?: Record<string, unknown>;
+    escrow?: Record<string, unknown>;
+  };
   const ageMs = now.getTime() - snap.at.getTime();
   const reasons: string[] = [];
-  const out = { ...base, contract: String(d.contract ?? ""), sampledAt: snap.at.toISOString(), headBlock: (d.headBlock as string | null) ?? null, headAgeSeconds: (d.headAgeSeconds as number | null) ?? null, rpcLatencyMs: (d.rpcLatencyMs as number | null) ?? null, nativeBalanceWei: (d.nativeBalanceWei as string | null) ?? null, reservesWei: (d.reservesWei as string | null) ?? null, debtWei: (d.debtWei as string | null) ?? null, details: (d.coordinator ?? d.escrow ?? null) as Record<string, unknown> | null };
-  if (ageMs > 120_000) return { ...out, status: "unknown", reasons: [`The last sample is ${Math.round(ageMs / 1000)}s old.`] };
-  if (!snap.ok) return { ...out, status: "unknown", reasons: [`The chain could not be read: ${String(d.error ?? "RPC error")}`] };
+  const out = {
+    ...base,
+    contract: String(d.contract ?? ""),
+    sampledAt: snap.at.toISOString(),
+    headBlock: (d.headBlock as string | null) ?? null,
+    headAgeSeconds: (d.headAgeSeconds as number | null) ?? null,
+    rpcLatencyMs: (d.rpcLatencyMs as number | null) ?? null,
+    nativeBalanceWei: (d.nativeBalanceWei as string | null) ?? null,
+    reservesWei: (d.reservesWei as string | null) ?? null,
+    debtWei: (d.debtWei as string | null) ?? null,
+    details: (d.coordinator ?? d.escrow ?? null) as Record<string, unknown> | null,
+  };
+  if (ageMs > 120_000)
+    return {
+      ...out,
+      status: "unknown",
+      reasons: [`The last sample is ${Math.round(ageMs / 1000)}s old.`],
+    };
+  if (!snap.ok)
+    return {
+      ...out,
+      status: "unknown",
+      reasons: [`The chain could not be read: ${String(d.error ?? "RPC error")}`],
+    };
 
   let status: "healthy" | "degraded" | "critical" = "healthy";
   const bump = (s: "degraded" | "critical", why: string) => {
@@ -662,10 +1064,12 @@ export function evaluateHealth(
     if (s === "critical" || status === "healthy") status = s;
   };
   const debt = d.debtWei ? BigInt(d.debtWei as string) : null;
-  if (debt !== null && debt > 0n) bump("critical", "Debt is outstanding: callbacks and reactions stop until it is covered.");
+  if (debt !== null && debt > 0n)
+    bump("critical", "Debt is outstanding: callbacks and reactions stop until it is covered.");
   let est: number | null = null;
   try {
-    const funds = BigInt((d.nativeBalanceWei as string) ?? "0") + BigInt((d.reservesWei as string) ?? "0");
+    const funds =
+      BigInt((d.nativeBalanceWei as string) ?? "0") + BigInt((d.reservesWei as string) ?? "0");
     const price = d.gasPriceWei ? BigInt(d.gasPriceWei as string) : null;
     const coeff = d.coeffPer1000 ? BigInt(d.coeffPer1000 as string) : null;
     const extra = d.extraGas ? BigInt(d.extraGas as string) : null;
@@ -685,17 +1089,24 @@ export function evaluateHealth(
     const co = d.coordinator as Record<string, unknown>;
     if (co.incidentFlagged) bump("critical", "The coordinator flagged an incident.");
     if (co.intakePaused) bump("degraded", "New registrations are paused.");
-    if (co.subscriptions === "missing") bump("critical", "Expected event subscriptions are missing.");
+    if (co.subscriptions === "missing")
+      bump("critical", "Expected event subscriptions are missing.");
     if (co.subscriptions === "unknown") reasons.push("Subscriptions could not be confirmed.");
     const lastCron = Number(co.lastCronAt ?? 0);
-    if (co.cronEnabled && lastCron > 0 && now.getTime() / 1000 - lastCron > 1800) bump("degraded", "The last cron wakeup is more than 30 minutes old.");
+    if (co.cronEnabled && lastCron > 0 && now.getTime() / 1000 - lastCron > 1800)
+      bump("degraded", "The last cron wakeup is more than 30 minutes old.");
     if (co.cronEnabled && lastCron === 0) reasons.push("No cron wakeup has been processed yet.");
   }
   if (d.escrow) {
     const es = d.escrow as Record<string, unknown>;
     if (es.intakePaused) bump("degraded", "New deposits are paused on this chain.");
-    if (BigInt((es.tokenBalanceRaw as string) ?? "0") < BigInt((es.totalLiabilityRaw as string) ?? "0")) bump("critical", "Token balance is below recorded liabilities.");
+    if (
+      BigInt((es.tokenBalanceRaw as string) ?? "0") <
+      BigInt((es.totalLiabilityRaw as string) ?? "0")
+    )
+      bump("critical", "Token balance is below recorded liabilities.");
   }
-  if ((d.headAgeSeconds as number | null) !== null && (d.headAgeSeconds as number) > 300) bump("degraded", "The node's latest block is more than five minutes old.");
+  if ((d.headAgeSeconds as number | null) !== null && (d.headAgeSeconds as number) > 300)
+    bump("degraded", "The node's latest block is more than five minutes old.");
   return { ...out, status, reasons };
 }

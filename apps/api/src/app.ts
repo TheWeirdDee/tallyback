@@ -45,7 +45,10 @@ export async function buildApp(opts: BuildOptions): Promise<BuiltApp> {
   const now = opts.now ?? (() => new Date());
 
   const app = Fastify({
-    logger: env.LOG_LEVEL === "silent" ? false : { level: env.LOG_LEVEL, redact: ["req.headers.authorization", "req.headers.cookie"] },
+    logger:
+      env.LOG_LEVEL === "silent"
+        ? false
+        : { level: env.LOG_LEVEL, redact: ["req.headers.authorization", "req.headers.cookie"] },
     trustProxy: (env.TRUST_PROXY > 0 ? env.TRUST_PROXY : false) as never,
     genReqId: () => randomUUID(),
     bodyLimit: 1_048_576,
@@ -58,7 +61,9 @@ export async function buildApp(opts: BuildOptions): Promise<BuiltApp> {
   const ctx: AppContext = { env, db, manifest, limiter, auth, clients: makeClients(env), now };
 
   await app.register(helmet, {
-    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'none'"] } },
+    contentSecurityPolicy: {
+      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'none'"] },
+    },
     hsts: env.NODE_ENV === "production" ? { maxAge: 31_536_000, includeSubDomains: true } : false,
     crossOriginResourcePolicy: { policy: "same-site" },
   });
@@ -72,19 +77,40 @@ export async function buildApp(opts: BuildOptions): Promise<BuiltApp> {
   });
   await app.register(cookie);
 
-  app.setNotFoundHandler((req, reply) => sendError(reply, req.id as string, new ApiError(404, "not_found", "Not found")));
+  app.setNotFoundHandler((req, reply) =>
+    sendError(reply, req.id as string, new ApiError(404, "not_found", "Not found")),
+  );
   app.setErrorHandler((err, req, reply) => {
     const e = err as { statusCode?: number; code?: string; message?: string };
     if (e.statusCode && e.statusCode >= 400 && e.statusCode < 500) {
-      return sendError(reply, req.id as string, new ApiError(e.statusCode, e.code === "FST_ERR_CTP_INVALID_MEDIA_TYPE" ? "unsupported_media_type" : "invalid_request", e.statusCode === 413 ? "Request body is too large" : "The request could not be processed"));
+      return sendError(
+        reply,
+        req.id as string,
+        new ApiError(
+          e.statusCode,
+          e.code === "FST_ERR_CTP_INVALID_MEDIA_TYPE"
+            ? "unsupported_media_type"
+            : "invalid_request",
+          e.statusCode === 413 ? "Request body is too large" : "The request could not be processed",
+        ),
+      );
     }
     req.log.error({ err: e.message }, "unhandled error");
-    return sendError(reply, req.id as string, new ApiError(500, "internal_error", "Something went wrong. Try again or use the request ID when reporting the issue."));
+    return sendError(
+      reply,
+      req.id as string,
+      new ApiError(
+        500,
+        "internal_error",
+        "Something went wrong. Try again or use the request ID when reporting the issue.",
+      ),
+    );
   });
 
   app.addHook("onSend", async (req, reply) => {
     reply.header("x-request-id", req.id as string);
-    if (req.url.startsWith("/api/") && !reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
+    if (req.url.startsWith("/api/") && !reply.hasHeader("cache-control"))
+      reply.header("cache-control", "no-store");
   });
 
   registerAuthRoutes(app, ctx);
@@ -101,16 +127,28 @@ export async function buildApp(opts: BuildOptions): Promise<BuiltApp> {
       return reply.status(503).send({ status: "unavailable", reason: "database" });
     }
     const cps = await db.db.select({ at: checkpoints.updatedAt }).from(checkpoints);
-    const age = cps.length ? (now().getTime() - Math.min(...cps.map((c) => c.at.getTime()))) / 1000 : null;
-    if (age === null || age > 300) return reply.status(503).send({ status: "unavailable", reason: "indexer", ageSeconds: age });
+    const age = cps.length
+      ? (now().getTime() - Math.min(...cps.map((c) => c.at.getTime()))) / 1000
+      : null;
+    if (age === null || age > 300)
+      return reply.status(503).send({ status: "unavailable", reason: "indexer", ageSeconds: age });
     return { status: "ready", indexerAgeSeconds: Math.round(age) };
   });
   let spec: unknown;
-  app.get("/openapi.json", async () => (spec ??= buildOpenApi({ title: "Tallyback API", version: "1.0.0", serverUrl: env.API_ORIGIN })));
+  app.get(
+    "/openapi.json",
+    async () =>
+      (spec ??= buildOpenApi({
+        title: "Tallyback API",
+        version: "1.0.0",
+        serverUrl: env.API_ORIGIN,
+      })),
+  );
 
   await app.ready();
   const imported = await importEvidence(db.db, env.EVIDENCE_DIR);
-  if (imported.rejected.length > 0) app.log.warn({ rejected: imported.rejected }, "some evidence files were rejected");
+  if (imported.rejected.length > 0)
+    app.log.warn({ rejected: imported.rejected }, "some evidence files were rejected");
 
   return {
     app,

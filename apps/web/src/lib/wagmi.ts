@@ -1,7 +1,13 @@
 import { createConfig, http } from "wagmi";
 import { injected, walletConnect } from "wagmi/connectors";
 import { defineChain } from "viem";
-import { BASE_SEPOLIA_ID, LASNA, LASNA_ID, PAYMENT_CHAINS, UNICHAIN_SEPOLIA_ID } from "@tallyback/shared";
+import {
+  BASE_SEPOLIA_ID,
+  LASNA,
+  LASNA_ID,
+  PAYMENT_CHAINS,
+  UNICHAIN_SEPOLIA_ID,
+} from "@tallyback/shared";
 
 const rpc = {
   base: process.env.NEXT_PUBLIC_BASE_RPC_URL ?? PAYMENT_CHAINS[0].publicRpc,

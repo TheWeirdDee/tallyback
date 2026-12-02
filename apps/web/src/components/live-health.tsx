@@ -5,18 +5,31 @@ import { useGet, type Health } from "../lib/queries";
 import { relative, secondsLabel } from "../lib/format";
 
 const tone = { healthy: "green", degraded: "amber", critical: "red", unknown: "neutral" } as const;
-const label = { healthy: "Healthy", degraded: "Degraded", critical: "Critical", unknown: "Unknown" } as const;
+const label = {
+  healthy: "Healthy",
+  degraded: "Degraded",
+  critical: "Critical",
+  unknown: "Unknown",
+} as const;
 
 /** Public, read-only network status. Missing samples are shown as unknown, never as healthy. */
 export function LiveHealth() {
   const q = useGet<Health>(["health-public"], "/public/health", { refetchMs: 20_000 });
-  if (q.isError && !q.data) return <ErrorBlock message="Live status is delayed." requestId={q.error.requestId} onRetry={() => void q.refetch()} />;
+  if (q.isError && !q.data)
+    return (
+      <ErrorBlock
+        message="Live status is delayed."
+        requestId={q.error.requestId}
+        onRetry={() => void q.refetch()}
+      />
+    );
   if (!q.data) return <LoadingBlock label="Loading network status" />;
   const h = q.data.data;
   return (
     <div className="space-y-4">
       <Banner tone={tone[h.overall]} live="off" title={`Overall: ${label[h.overall]}`}>
-        Sampled {relative(h.asOf)}. Indexer lag: {secondsLabel(h.indexer.lagSeconds)}. Open incidents: {h.openIncidents}.
+        Sampled {relative(h.asOf)}. Indexer lag: {secondsLabel(h.indexer.lagSeconds)}. Open
+        incidents: {h.openIncidents}.
       </Banner>
       <ul className="grid gap-4 md:grid-cols-3">
         {h.chains.map((c) => (
@@ -26,8 +39,16 @@ export function LiveHealth() {
                 <h3 className="font-semibold">{c.name}</h3>
                 <Badge tone={tone[c.status]}>{label[c.status]}</Badge>
               </div>
-              <p className="mt-2 text-sm text-ink-2">{c.sampledAt ? `Sampled ${relative(c.sampledAt)}` : "No sample recorded"}</p>
-              {c.reasons.length ? <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-2">{c.reasons.map((r) => <li key={r}>{r}</li>)}</ul> : null}
+              <p className="mt-2 text-sm text-ink-2">
+                {c.sampledAt ? `Sampled ${relative(c.sampledAt)}` : "No sample recorded"}
+              </p>
+              {c.reasons.length ? (
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-2">
+                  {c.reasons.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              ) : null}
             </Card>
           </li>
         ))}
