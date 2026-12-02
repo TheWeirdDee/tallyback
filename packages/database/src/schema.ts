@@ -380,6 +380,12 @@ export const projectionConflicts = pgTable(
   (t) => [index("projection_conflicts_status_idx").on(t.status, t.detectedAt)],
 );
 
+/** Invoices whose projection must be rebuilt. Written in the same transaction as new chain events. */
+export const projectionDirty = pgTable("projection_dirty", {
+  invoiceOnchainId: text("invoice_onchain_id").primaryKey(),
+  markedAt: ts("marked_at").notNull().defaultNow(),
+});
+
 /** Latest sampled operational facts per chain (RPC freshness, balances, debt, reserves). */
 export const healthSnapshots = pgTable(
   "health_snapshots",
