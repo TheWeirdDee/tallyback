@@ -36,3 +36,8 @@ blob-report/
 # private working files, never part of the public repo
 .private/
 .scratch/
+
+# deployment bookkeeping that is not a published manifest
+deployments/.deploy-state.json
+deployments/*.tmp
+evidence/isolated/

@@ -126,9 +126,16 @@ export interface DevnetOptions {
  * and escrows, and returns a manifest of kind "isolated-test". This is a harness: it is not Reactive and
  * its evidence is never presented as live-network evidence.
  */
-export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
-  const minDuration = opts.minDurationSeconds ?? 60;
-  const cron = opts.cron ?? "cron10";
+export interface DevChains {
+  base: DevChain;
+  unichain: DevChain;
+  lasna: DevChain;
+  accounts: DevAccounts;
+  stopAll(): Promise<void>;
+}
+
+/** Three Anvil chains with the USDC, callback proxy and system doubles at the real addresses. No product contracts. */
+export async function startDevChains(): Promise<DevChains> {
   const [base, unichain, lasna] = await Promise.all([
     makeChain(BASE_SEPOLIA_ID, "Base Sepolia (dev harness)", "ETH"),
     makeChain(UNICHAIN_SEPOLIA_ID, "Unichain Sepolia (dev harness)", "ETH"),
@@ -182,7 +189,30 @@ export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
     await setCode(c, def.callbackProxy, proxyArt.deployedBytecode);
   }
   await setCode(lasna, LASNA.systemContract, systemArt.deployedBytecode);
+  return { base, unichain, lasna, accounts, stopAll: () => Promise.all([base, unichain, lasna].map((c) => c.anvil.stop())).then(() => undefined) };
+}
 
+export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
+  const minDuration = opts.minDurationSeconds ?? 60;
+  const cron = opts.cron ?? "cron10";
+  const { base, unichain, lasna, accounts } = await startDevChains();
+  const send = async (c: DevChain, hash: Hex) => {
+    const r = await c.pub.waitForTransactionReceipt({ hash });
+    if (r.status !== "success") throw new Error(`tx reverted: ${hash}`);
+    return r;
+  };
+  const deploy = async (c: DevChain, abi: unknown, bytecode: Hex, args: unknown[]) => {
+    const hash = await c.wallet.deployContract({
+      account: accounts.deployer,
+      chain: c.wallet.chain,
+      abi: abi as never,
+      bytecode,
+      args: args as never,
+    });
+    const receipt = await send(c, hash);
+    return { address: getAddress(receipt.contractAddress!), receipt };
+  };
+  const usdcArt = artifacts.usdc();
   const coordArt = artifacts.coordinator();
   const escArt = artifacts.escrow();
   const cronTopic = CRON_TOPICS[cron];

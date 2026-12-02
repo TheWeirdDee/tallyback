@@ -14,7 +14,7 @@
     "setup": "tsx scripts/setup.ts",
     "dev": "tsx scripts/dev.ts",
     "build": "pnpm -r --workspace-concurrency=1 run build",
-    "typecheck": "pnpm -r run typecheck",
+    "typecheck": "pnpm -r run typecheck && tsc -p scripts/tsconfig.json",
     "lint": "eslint . && prettier --check \"**/*.{ts,tsx,json,md,yml,yaml}\" --log-level warn",
     "format": "prettier --write \"**/*.{ts,tsx,json,md,yml,yaml}\"",
     "test": "pnpm run contracts:test && pnpm -r --workspace-concurrency=1 run test",
@@ -33,13 +33,18 @@
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
+    "@tallyback/database": "workspace:*",
+    "@tallyback/devnet": "workspace:*",
+    "@tallyback/shared": "workspace:*",
     "@types/node": "22.20.7",
     "eslint": "9.39.5",
     "fastify": "5.12.8",
     "prettier": "3.10.1",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.74.0"
+    "typescript-eslint": "8.74.0",
+    "viem": "2.58.8",
+    "zod": "4.6.7"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
