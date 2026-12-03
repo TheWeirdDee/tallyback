@@ -117,14 +117,14 @@
     }
   },
   "gasProfile": {
-    "prepare": 300000,
-    "open": 250000,
-    "close": 250000,
-    "release": 350000,
-    "refund": 350000,
-    "pauseIntake": 200000,
-    "measuredAt": null,
-    "note": "Initial limits. Replace with measured values after the live primitive runs."
+    "prepare": 550000,
+    "open": 400000,
+    "close": 450000,
+    "release": 600000,
+    "refund": 550000,
+    "pauseIntake": 350000,
+    "measuredAt": "2026-12-03T13:40:44.441Z",
+    "note": "Raised on chain with setCallbackGas: measured escrow gas x1.5 plus the ~178k callback proxy overhead."
   },
   "funding": {
     "initialCoordinatorLReact": "200000000000000000",
