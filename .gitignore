@@ -42,6 +42,16 @@ deployments/.deploy-state.json
 deployments/*.tmp
 evidence/isolated/
 
-# local dev stack state
+# local dev stack state (DEV_STATE_DIR defaults to .dev; any .dev-* variant too)
 .dev/
-.dev-e2e/
+.dev-*/
+
+# wallet bundles and key material: an archive carries keystores together with their password
+tallyback-wallets.tgz
+*-wallets.*
+*.tgz
+*.tar.gz
+*.zip
+keystore.pass
+*.pass
+*.key

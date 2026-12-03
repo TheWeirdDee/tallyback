@@ -25,6 +25,7 @@
     "contracts:abi": "tsx scripts/export-abi.ts",
     "contracts:deploy": "tsx scripts/deploy.ts",
     "contracts:verify": "tsx scripts/verify-deployment.ts",
+    "contracts:callback-gas": "tsx scripts/set-callback-gas.ts",
     "smoke:live": "tsx scripts/smoke-live.ts",
     "smoke:local": "tsx scripts/smoke-local.ts",
     "wallet:new": "tsx scripts/new-wallet.ts",
@@ -51,10 +52,5 @@
     "typescript-eslint": "8.74.0",
     "viem": "2.58.8",
     "zod": "4.6.7"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
   }
 }
