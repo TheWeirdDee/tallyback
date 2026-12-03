@@ -20,7 +20,7 @@ jobs:
     name: Contracts (build, test, format)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
           persist-credentials: false
@@ -41,7 +41,7 @@ jobs:
     name: Static analysis (Slither)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
           persist-credentials: false
@@ -70,7 +70,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U tallyback" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
           persist-credentials: false
@@ -114,7 +114,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U tallyback" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
           persist-credentials: false
@@ -145,7 +145,7 @@ jobs:
     name: Container images build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build api, worker and web images (not pushed)
