@@ -48,13 +48,27 @@ const chains = liveChains({
   LASNA_RPC_URL: env.LASNA_RPC_URL!,
 });
 
+const pick = opt("scenario", "all")!;
+const wanted: ScenarioName[] =
+  pick === "all"
+    ? ALL_SCENARIOS.filter((s) => s !== "callback-recovery")
+    : (pick.split(",") as ScenarioName[]);
+for (const s of wanted) if (!ALL_SCENARIOS.includes(s)) throw new Error(`unknown scenario ${s}`);
+const rounds = Number(opt("campaign", "1"));
+
 // Preflight: fail before spending anything if a wallet cannot pay fees or hold test USDC.
 const problems: string[] = [];
 const native = async (c: (typeof chains)["base"], who: { address: `0x${string}` }) =>
   c.pub.getBalance({ address: who.address });
-if ((await native(chains.lasna, merchant)) < 10n ** 17n)
+// The Lasna RPC requires gas x maxFeePerGas (about 0.13 lREACT for registerInvoice) to be available for
+// each send, although a registration spends about 0.06. Require that for the first run plus the spend
+// of the others, so a batch cannot run dry halfway.
+const runCount = BigInt(wanted.length * rounds);
+const merchantNeeds = 13n * 10n ** 16n + (runCount - 1n) * 7n * 10n ** 16n;
+const merchantHas = await native(chains.lasna, merchant);
+if (merchantHas < merchantNeeds)
   problems.push(
-    `merchant needs lREACT on Reactive Lasna (has ${formatEther(await native(chains.lasna, merchant))})`,
+    `merchant needs ${formatEther(merchantNeeds)} lREACT on Reactive Lasna for ${runCount} run(s) (has ${formatEther(merchantHas)})`,
   );
 for (const [label, c] of [
   ["Base Sepolia", chains.base],
@@ -96,13 +110,6 @@ if (problems.length) {
   process.exit(1);
 }
 
-const pick = opt("scenario", "all")!;
-const wanted: ScenarioName[] =
-  pick === "all"
-    ? ALL_SCENARIOS.filter((s) => s !== "callback-recovery")
-    : (pick.split(",") as ScenarioName[]);
-for (const s of wanted) if (!ALL_SCENARIOS.includes(s)) throw new Error(`unknown scenario ${s}`);
-const rounds = Number(opt("campaign", "1"));
 const out = resolve(opt("out", "evidence/runs")!);
 mkdirSync(out, { recursive: true });
 
