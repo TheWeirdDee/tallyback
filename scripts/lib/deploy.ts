@@ -12,6 +12,7 @@ import {
   keccak256,
 } from "viem";
 import {
+  CALLBACK_GAS_KIND,
   CRON_TOPICS,
   LASNA,
   LASNA_ID,
@@ -304,6 +305,25 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
   ]);
   const freeze = await coordCall("freezeRegistryAndSubscribe", "freezeRegistryAndSubscribe", []);
 
+  /* ------------------------------------- 3b. callback gas limits (only where the default differs) */
+  for (const [key, kind] of Object.entries(CALLBACK_GAS_KIND) as [
+    keyof typeof CALLBACK_GAS_KIND,
+    number,
+  ][]) {
+    const want = BigInt(o.gasProfile[key]);
+    const name = `callbackGas.${key}`;
+    if (!state.steps[name]) {
+      const have = (await lasna.pub.readContract({
+        address: coordinator,
+        abi: coordArt.abi,
+        functionName: "callbackGas",
+        args: [BigInt(kind)],
+      })) as bigint;
+      if (have === want) continue;
+    }
+    await coordCall(name, "setCallbackGas", [kind, want]);
+  }
+
   /* --------------------------------------------------------------------- 4. fund (native only) */
   const fundStep = (
     name: string,
@@ -407,7 +427,7 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
     gasProfile: {
       ...o.gasProfile,
       measuredAt: null,
-      note: "Initial limits. Replace with measured values after the live primitive runs.",
+      note: "Applied on chain at deploy. Each limit is measured escrow gas x1.5 plus the ~178k callback proxy overhead.",
     },
     funding: {
       initialCoordinatorLReact: o.fund.lreact.toString(),

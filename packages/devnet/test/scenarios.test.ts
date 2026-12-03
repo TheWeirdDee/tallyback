@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { evidenceRunSchema } from "@tallyback/shared";
 import { Transport, startDevnet, type Devnet } from "../src";
@@ -43,7 +44,7 @@ describe("keystores", () => {
 
 describe("deployed code matches this repository", () => {
   it("equals the compiler output with immutables masked, and a changed byte is detected", async () => {
-    const out = new URL("../../contracts/out", import.meta.url).pathname;
+    const out = fileURLToPath(new URL("../../contracts/out", import.meta.url));
     const esc = loadArtifact(out, "InvoiceEscrow", "InvoiceEscrow");
     const code = await dn.base.pub.getCode({
       address: dn.manifest.base.escrow.address as `0x${string}`,

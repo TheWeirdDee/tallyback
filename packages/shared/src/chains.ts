@@ -69,6 +69,31 @@ export const CRON_TOPICS = {
   cron1000: "0xe20b31294d84c3661ddc8f423abb9c70310d0cf172aa2714ead78029b325e3f4",
 } as const;
 
+/**
+ * Callback gas limit per operation kind, in the coordinator's `OpKind` order. The relayer sends each
+ * delivery with this limit as the whole transaction gas and the callback proxy keeps about 178k of it, so
+ * each value is the escrow's measured execution gas x1.5 plus that overhead (packages/contracts
+ * test/unit/CallbackGas.t.sol). These equal the coordinator constructor defaults.
+ */
+export const CALLBACK_GAS = {
+  prepare: 550_000,
+  open: 400_000,
+  close: 450_000,
+  release: 600_000,
+  refund: 550_000,
+  pauseIntake: 350_000,
+} as const;
+
+/** `OpKind` enum index of each callback gas key. */
+export const CALLBACK_GAS_KIND = {
+  prepare: 1,
+  open: 2,
+  close: 3,
+  release: 4,
+  refund: 5,
+  pauseIntake: 6,
+} as const;
+
 /** Verified official links shown during onboarding. */
 export const FAUCETS = {
   circleUsdc: "https://faucet.circle.com/",

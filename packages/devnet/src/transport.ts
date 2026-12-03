@@ -266,7 +266,10 @@ export class Transport {
     for (const o of this.pendingObservations()) await this.observe(o);
   }
 
-  /** Delivers one requested callback through the destination chain's proxy double. */
+  /**
+   * Delivers one requested callback through the destination chain's proxy double, under the same gas
+   * constraint as the live proxy (the callback gas limit minus the proxy's own overhead).
+   */
   async deliver(cb: PendingCallback): Promise<void> {
     const c = this.dn.chainOf(cb.destinationChainId);
     const def = PAYMENT_CHAINS.find((x) => x.id === cb.destinationChainId)!;
@@ -276,8 +279,8 @@ export class Transport {
         account: this.dn.accounts.relayer,
         address: def.callbackProxy,
         abi: proxy.abi,
-        functionName: "deliver",
-        args: [cb.recipient, cb.sender, cb.payload],
+        functionName: "deliverMetered",
+        args: [cb.recipient, cb.sender, cb.payload, cb.gasLimit],
       });
       const ok = sim.result[0];
       const hash = await c.wallet.writeContract({
@@ -285,8 +288,8 @@ export class Transport {
         chain: c.wallet.chain,
         address: def.callbackProxy,
         abi: proxy.abi,
-        functionName: "deliver",
-        args: [cb.recipient, cb.sender, cb.payload],
+        functionName: "deliverMetered",
+        args: [cb.recipient, cb.sender, cb.payload, cb.gasLimit],
         gas: 8_000_000n,
       });
       await c.pub.waitForTransactionReceipt({ hash });

@@ -24,7 +24,8 @@ pnpm contracts:verify --sourcify --write
 The deploy script signs transactions locally and stores each raw transaction before broadcasting, so a crash
 between broadcast and bookkeeping cannot deploy twice. Order: coordinator on Lasna, escrows on both payment
 networks (each bound to its callback proxy, the coordinator and the USDC address), `configureRegistry`,
-`freezeRegistryAndSubscribe`, then funding. It writes `deployments/testnet.json` atomically. `contracts:verify`
+`freezeRegistryAndSubscribe`, the callback gas limits (`setCallbackGas`, only where the profile differs from
+the constructor defaults), then funding. It writes `deployments/testnet.json` atomically. `contracts:verify`
 compares on-chain runtime code with the compiler output (immutables masked) and, with `--sourcify`, verifies
 source on Sourcify.
 
@@ -47,6 +48,7 @@ liabilities.
 | Symptom                                                       | Action                                                                                                                                                                                                           |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "The automation has insufficient network funds" or debt shown | Send native currency to the contract (Health page, "Fund contract"), then "Cover debt" (`coverDebt`).                                                                                                            |
+| Invoices stay in PREPARING; escrow shows no new events        | Check the callback proxy for `CallbackFailure` events addressed to the escrow (topic1). If present, run `pnpm contracts:callback-gas` and, if any limit is low, `--apply`. Then retry or re-register.            |
 | Operation `NeedsAttention`                                    | After funding, the merchant, the depositor or the operator calls `retryOperation(opId)`. If the manual budget is spent, the operator calls `grantRetryBudget(opId)` and then retries. The payload cannot change. |
 | Applied on the escrow but not acknowledged on Lasna           | Anyone calls `reemitOperationResult(opId)` on the escrow. No tokens move.                                                                                                                                        |
 | Deposit event not observed                                    | Anyone calls `reemitDeposit(depositId)` on the escrow. No tokens move.                                                                                                                                           |
@@ -80,3 +82,12 @@ events by a pure function, so it can be recomputed; the worker's pipeline tests 
   addresses with test tokens.
 - **Preflight failures** from `contracts:deploy` and `smoke:live` list exactly which wallet needs which token and
   nothing is sent until they pass.
+- **Callbacks "not delivered"**: first check the destination callback proxy, not the escrow. A failed
+  callback is an internal call that reverted, so the escrow address shows no transaction. The proxy emits
+  `CallbackFailure(address,bytes)` (topic0 `0xc8313f69...`, topic1 the escrow). The relayer sends each
+  delivery with the callback gas limit as the whole transaction gas, and the proxy keeps about 178k of it
+  (measured December 2026 by simulating failed deliveries with more gas: prepare needed about 389k, close
+  about 345k). `CALLBACK_GAS` in `packages/shared/src/chains.ts` and the coordinator defaults include that
+  overhead; `test/unit/CallbackGas.t.sol` fails if a default gets too small.
+- **`getCallbacks(txHash)` on the system contract returns an empty array** for every contract on Lasna,
+  including healthy ones, so it does not show whether a callback was delivered.

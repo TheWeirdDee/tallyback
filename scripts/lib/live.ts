@@ -4,6 +4,8 @@ import {
   defineChain,
   http,
   type Account,
+  type Address,
+  type Log,
   type PublicClient,
   type WalletClient,
 } from "viem";
@@ -52,3 +54,32 @@ export function liveChains(env: {
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * `eth_getLogs` over [fromBlock, latest] in bounded windows. Public RPCs cap the block range (Base
+ * Sepolia allows 200 blocks per query), so an open-ended query fails on any run longer than a few
+ * minutes. The window comes from INDEXER_LOG_RANGE (default 200 blocks) and is halved whenever the
+ * endpoint still rejects it.
+ */
+export async function getLogsChunked(
+  pub: PublicClient,
+  address: Address,
+  fromBlock: bigint,
+  range = BigInt(Number(process.env.INDEXER_LOG_RANGE) || 200),
+) {
+  const latest = await pub.getBlockNumber();
+  const out: Log[] = [];
+  let step = range > 0n ? range : 200n;
+  let from = fromBlock;
+  while (from <= latest) {
+    const to = from + step - 1n > latest ? latest : from + step - 1n;
+    try {
+      out.push(...(await pub.getLogs({ address, fromBlock: from, toBlock: to })));
+      from = to + 1n;
+    } catch (e) {
+      if (step <= 1n) throw e;
+      step = step / 2n;
+    }
+  }
+  return out;
+}

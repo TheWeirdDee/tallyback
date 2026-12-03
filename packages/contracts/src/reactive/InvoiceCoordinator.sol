@@ -309,12 +309,15 @@ contract InvoiceCoordinator is AbstractReactive, Ownable2Step, ReentrancyGuard {
         operator = operator_;
         emit OperatorChanged(operator_);
 
-        callbackGas[uint8(InvoiceTypes.OpKind.Prepare)] = 300_000;
-        callbackGas[uint8(InvoiceTypes.OpKind.Open)] = 250_000;
-        callbackGas[uint8(InvoiceTypes.OpKind.Close)] = 250_000;
-        callbackGas[uint8(InvoiceTypes.OpKind.Release)] = 350_000;
-        callbackGas[uint8(InvoiceTypes.OpKind.Refund)] = 350_000;
-        callbackGas[uint8(InvoiceTypes.OpKind.PauseIntake)] = 200_000;
+        // The relayer sends each delivery with this limit as the whole transaction gas, and the callback
+        // proxy keeps about 178k of it for itself (measured on Base and Unichain Sepolia). Each limit is
+        // the escrow's measured execution gas x1.5 plus that overhead; see test/unit/CallbackGas.t.sol.
+        callbackGas[uint8(InvoiceTypes.OpKind.Prepare)] = 550_000;
+        callbackGas[uint8(InvoiceTypes.OpKind.Open)] = 400_000;
+        callbackGas[uint8(InvoiceTypes.OpKind.Close)] = 450_000;
+        callbackGas[uint8(InvoiceTypes.OpKind.Release)] = 600_000;
+        callbackGas[uint8(InvoiceTypes.OpKind.Refund)] = 550_000;
+        callbackGas[uint8(InvoiceTypes.OpKind.PauseIntake)] = 350_000;
     }
 
     modifier onlyOperator() {

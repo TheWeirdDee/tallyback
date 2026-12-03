@@ -14,6 +14,7 @@ import {
 import { type HDAccount, mnemonicToAccount } from "viem/accounts";
 import {
   BASE_SEPOLIA_ID,
+  CALLBACK_GAS,
   CRON_TOPICS,
   LASNA,
   LASNA_ID,
@@ -343,14 +344,7 @@ export async function startDevnet(opts: DevnetOptions = {}): Promise<Devnet> {
     limits: { maxLiabilityRaw: maxLiability.toString(), maxDepositsPerInvoice: 20 },
   });
 
-  const gas = {
-    prepare: 300_000,
-    open: 250_000,
-    close: 250_000,
-    release: 350_000,
-    refund: 350_000,
-    pauseIntake: 200_000,
-  };
+  const gas = { ...CALLBACK_GAS };
   const manifest = parseManifest({
     schemaVersion: 1,
     kind: "isolated-test",

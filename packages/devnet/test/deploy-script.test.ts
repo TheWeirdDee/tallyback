@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Address, type PublicClient, keccak256 } from "viem";
-import { PAYMENT_CHAINS } from "@tallyback/shared";
+import { CALLBACK_GAS, PAYMENT_CHAINS } from "@tallyback/shared";
 import { loadManifest } from "@tallyback/shared/node";
 import { invoiceCoordinatorAbi, invoiceEscrowAbi } from "@tallyback/shared/abi";
 import { type DeployChain, runDeploy, type DeployOptions } from "../../../scripts/lib/deploy";
@@ -43,14 +43,7 @@ function options(name: string, over: Partial<DeployOptions> = {}): DeployOptions
     },
     limits: { maxLiabilityRaw: 1_000_000n * 1_000_000n, maxDepositsPerInvoice: 20 },
     fund: { lreact: 10n ** 17n, escrowNative: 10n ** 16n, method: "transfer" },
-    gasProfile: {
-      prepare: 300_000,
-      open: 250_000,
-      close: 250_000,
-      release: 350_000,
-      refund: 350_000,
-      pauseIntake: 200_000,
-    },
+    gasProfile: { ...CALLBACK_GAS },
     statePath: join(dir, `${name}.state.json`),
     manifestPath: join(dir, `${name}.manifest.json`),
     commit: "0".repeat(40),
@@ -142,7 +135,8 @@ describe("deploy script", () => {
   });
 
   it("writes a valid manifest, wires the contracts correctly, and refuses to overwrite it", async () => {
-    const o = options("full");
+    // One limit differs from the constructor default, so the deploy must apply it on chain.
+    const o = options("full", { gasProfile: { ...CALLBACK_GAS, prepare: 700_000 } });
     const m = (await runDeploy(o))!;
     expect(loadManifest(o.manifestPath).deploymentId).toBe(m.deploymentId);
     expect(m.kind).toBe("isolated-test");
@@ -158,6 +152,16 @@ describe("deploy script", () => {
       functionName: "registryFrozen",
     });
     expect(frozen).toBe(true);
+    const gasOf = (kind: number) =>
+      dc.lasna.pub.readContract({
+        address: coord,
+        abi: invoiceCoordinatorAbi,
+        functionName: "callbackGas",
+        args: [BigInt(kind)],
+      });
+    expect(await gasOf(1)).toBe(700_000n);
+    expect(await gasOf(2)).toBe(BigInt(CALLBACK_GAS.open));
+    expect(m.gasProfile.prepare).toBe(700_000);
     const cfg0 = (await dc.lasna.pub.readContract({
       address: coord,
       abi: invoiceCoordinatorAbi,

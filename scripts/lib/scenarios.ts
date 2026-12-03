@@ -33,6 +33,7 @@ import {
   computeInvoiceId,
 } from "@tallyback/shared";
 import { erc20Abi, invoiceCoordinatorAbi, invoiceEscrowAbi } from "@tallyback/shared/abi";
+import { getLogsChunked } from "./live";
 
 export type ScenarioName = EvidenceRun["scenario"];
 export const ALL_SCENARIOS: ScenarioName[] = [
@@ -862,11 +863,11 @@ async function collectSteps(ctx: Ctx): Promise<EvidenceStep[]> {
 
   // Operations that belong to this invoice, found from coordinator events.
   const opIds = new Set<string>();
-  const lasnaLogs = await rig.clients[LASNA_ID]!.pub.getLogs({
-    address: coordinatorAddr(rig),
-    fromBlock: ctx.startBlocks[LASNA_ID]!,
-    toBlock: "latest",
-  });
+  const lasnaLogs = await getLogsChunked(
+    rig.clients[LASNA_ID]!.pub,
+    coordinatorAddr(rig),
+    ctx.startBlocks[LASNA_ID]!,
+  );
   const decoded: {
     chainId: number;
     log: (typeof lasnaLogs)[number];
@@ -900,11 +901,11 @@ async function collectSteps(ctx: Ctx): Promise<EvidenceStep[]> {
   );
 
   for (const c of PAYMENT_CHAINS) {
-    const logs = await rig.clients[c.id]!.pub.getLogs({
-      address: escrowOf(rig, c.id),
-      fromBlock: ctx.startBlocks[c.id]!,
-      toBlock: "latest",
-    });
+    const logs = await getLogsChunked(
+      rig.clients[c.id]!.pub,
+      escrowOf(rig, c.id),
+      ctx.startBlocks[c.id]!,
+    );
     for (const l of logs) {
       try {
         const d = decodeEventLog({

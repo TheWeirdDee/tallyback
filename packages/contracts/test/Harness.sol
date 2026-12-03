@@ -242,7 +242,7 @@ abstract contract Harness is Test {
     function _deliverCallback(uint256 i) internal returns (bool ok, bytes memory ret) {
         ISystemContract.CallbackConfiguration_V_1_0 memory c = sys.callbackAt(i);
         MockProxy p = c.chainId == BASE_ID ? proxyB : proxyU;
-        (ok, ret) = p.deliver(c.recipient, address(coord), c.payload);
+        (ok, ret) = p.deliverMetered(c.recipient, address(coord), c.payload, c.gasLimit);
     }
 
     /// @dev Delivers callback `i` (request order) through the matching proxy.

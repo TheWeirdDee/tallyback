@@ -9,6 +9,7 @@ import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { getAddress, parseEther } from "viem";
+import { CALLBACK_GAS } from "@tallyback/shared";
 import { readKeystore } from "./lib/keystore";
 import { flag, loadDotEnv, opt, requireEnv } from "./lib/env";
 import { liveChains } from "./lib/live";
@@ -61,14 +62,7 @@ const manifest = await runDeploy({
     escrowNative: parseEther(opt("fund-escrow-eth", "0.005")!),
     method: "depositTo",
   },
-  gasProfile: {
-    prepare: 300_000,
-    open: 250_000,
-    close: 250_000,
-    release: 350_000,
-    refund: 350_000,
-    pauseIntake: 200_000,
-  },
+  gasProfile: { ...CALLBACK_GAS },
   statePath: resolve("deployments/.deploy-state.json"),
   manifestPath: resolve("deployments/testnet.json"),
   commit,
