@@ -199,6 +199,16 @@ export async function runDeploy(o: DeployOptions): Promise<DeploymentManifest | 
         chain: wallet.chain,
         ...req,
       } as never);
+      // Some RPC endpoints (Lasna) reject a transaction whose gas limit times maxFeePerGas exceeds 1 native
+      // token. Keep the worst-case fee under that cap.
+      const p = prepared as { gas?: bigint; maxFeePerGas?: bigint; maxPriorityFeePerGas?: bigint };
+      if (p.gas && p.maxFeePerGas) {
+        const cap = 950_000_000_000_000_000n / p.gas;
+        if (p.maxFeePerGas > cap) {
+          p.maxFeePerGas = cap;
+          if (p.maxPriorityFeePerGas && p.maxPriorityFeePerGas > cap) p.maxPriorityFeePerGas = cap;
+        }
+      }
       s.raw = await o.deployer.signTransaction!({
         ...(prepared as object),
         type: "eip1559",

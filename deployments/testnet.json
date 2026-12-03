@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "kind": "testnet",
+  "environment": "testnet",
+  "deploymentId": "testnet-1796290929610",
+  "generatedAt": "2026-12-03T09:42:28.554Z",
+  "sourceCommit": "396393c4cf573296aabfbafbdabdf9d464cb8504",
+  "abiVersion": "tallyback-v1",
+  "compiler": {
+    "solc": "0.8.29",
+    "evmVersion": "cancun",
+    "optimizerRuns": 200,
+    "viaIR": true
+  },
+  "owner": "0x3a857F93aA60f774efB727F126e1A65E3d31a457",
+  "operator": "0x1d9537E361D9B9455567C280239eDd25b2cdb030",
+  "lasna": {
+    "chainId": 5318007,
+    "name": "Reactive Lasna",
+    "rpcPublicRef": "https://lasna-rpc.rnk.dev/",
+    "explorer": "https://lasna.reactscan.net",
+    "systemContract": "0x8888888888888888888888888888888888888888",
+    "coordinator": {
+      "address": "0x3855457ec6E422aEFfc0F807D967428FF9Be1065",
+      "deployTx": "0x7ce0c8f4583be1573cb77d562df179307899d9b1ad4e55f6e4aea797a794e818",
+      "deployBlock": 9844871,
+      "deployBlockHash": "0xfd9bec5aa62b03a67a3af0f1d4db02b63a5f028fe93f3592664c7aed863689b9",
+      "deployedAt": "2026-12-03T09:42:28.554Z",
+      "runtimeCodeHash": "0x3f36899672a39c8bac0ac5864b18c7c30522498e78d436c94daf538777c95f30",
+      "verification": {
+        "status": "unverified",
+        "verifier": null,
+        "url": null,
+        "checkedAt": "2026-12-03T09:42:34.508Z",
+        "note": "Runtime code equals this repository's compiler output."
+      }
+    },
+    "registry": {
+      "configureTx": "0xc9675a7973251fd9dfe5a3632e34635c0218c9e5d3d0b7e6ac75fe0737738800",
+      "freezeTx": "0x1826b15cc2194affb55847602df8e254c76be5851dfe3e171b4de115293cb8de",
+      "frozenAtBlock": 9844879
+    },
+    "cron": {
+      "emitter": "0x0000000000000000000000000000000000fffFfF",
+      "topic0": "0xb49937fb8970e19fd46d48f7e3fb00d659deac0347f79cd7cb542f0fc1503c70",
+      "interval": "cron100"
+    },
+    "limits": {
+      "minDurationSeconds": 600,
+      "maxDurationSeconds": 2592000,
+      "maxActiveInvoices": 100,
+      "maxRegistrationsPerDay": 10
+    }
+  },
+  "base": {
+    "chainId": 84532,
+    "name": "Base Sepolia",
+    "rpcPublicRef": "https://sepolia.base.org",
+    "explorer": "https://sepolia.basescan.org",
+    "nativeSymbol": "ETH",
+    "callbackProxy": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
+    "token": {
+      "address": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      "symbol": "USDC",
+      "decimals": 6
+    },
+    "escrow": {
+      "address": "0x3855457ec6E422aEFfc0F807D967428FF9Be1065",
+      "deployTx": "0xed5d17c7f0501cd46b27a0cd70213acefe0c0c6792a8794e2f955a6d172ebfa1",
+      "deployBlock": 66845327,
+      "deployBlockHash": "0xbab0a1a950346738d6d6248f6933a90bdca099884e35f1fe62c5dfdc083a1a88",
+      "deployedAt": "2026-12-03T09:42:29.410Z",
+      "runtimeCodeHash": "0xfb5ff6fc7b2631ae27bc8903eabae56ab067f84d085b697ee22b7bca36e6db40",
+      "verification": {
+        "status": "unverified",
+        "verifier": null,
+        "url": null,
+        "checkedAt": "2026-12-03T09:42:34.851Z",
+        "note": "Runtime code equals this repository's compiler output."
+      }
+    },
+    "limits": {
+      "maxLiabilityRaw": "1000000000000",
+      "maxDepositsPerInvoice": 20
+    }
+  },
+  "unichain": {
+    "chainId": 1301,
+    "name": "Unichain Sepolia",
+    "rpcPublicRef": "https://sepolia.unichain.org",
+    "explorer": "https://sepolia.uniscan.xyz",
+    "nativeSymbol": "ETH",
+    "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
+    "token": {
+      "address": "0x31d0220469e10c4E71834a79b1f276d740d3768F",
+      "symbol": "USDC",
+      "decimals": 6
+    },
+    "escrow": {
+      "address": "0x3855457ec6E422aEFfc0F807D967428FF9Be1065",
+      "deployTx": "0x9f2187d09beb0f5a55300693ac756a896daa1a1a9af8272123e3e85dae613e86",
+      "deployBlock": 69438508,
+      "deployBlockHash": "0xcbbf869af1cb4ab4aec5330268bde0923c72fa4c7dfe1d6be1ad2e3debf04705",
+      "deployedAt": "2026-12-03T09:42:29.460Z",
+      "runtimeCodeHash": "0xecbf5e7d49e7dac9a5bdfa43d4b3d6ea3184c3b3996695733082bbb138f5387a",
+      "verification": {
+        "status": "unverified",
+        "verifier": null,
+        "url": null,
+        "checkedAt": "2026-12-03T09:42:35.206Z",
+        "note": "Runtime code equals this repository's compiler output."
+      }
+    },
+    "limits": {
+      "maxLiabilityRaw": "1000000000000",
+      "maxDepositsPerInvoice": 20
+    }
+  },
+  "gasProfile": {
+    "prepare": 300000,
+    "open": 250000,
+    "close": 250000,
+    "release": 350000,
+    "refund": 350000,
+    "pauseIntake": 200000,
+    "measuredAt": null,
+    "note": "Initial limits. Replace with measured values after the live primitive runs."
+  },
+  "funding": {
+    "initialCoordinatorLReact": "200000000000000000",
+    "initialEscrowNativeBase": "1000000000000000",
+    "initialEscrowNativeUnichain": "1000000000000000"
+  }
+}
