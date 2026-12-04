@@ -1,24 +1,26 @@
 @import "tailwindcss";
 
-/* Calm, precise payment operations. Light base, ink type, one restrained green. */
+/* Dark, precise payment operations: near-black base, light type, light primary buttons, one mint accent
+   for status. Every colour comes from these tokens, so the whole app follows them. */
 @theme {
-  --color-paper: #faf9f5;
-  --color-surface: #ffffff;
-  --color-sunken: #f2f1ea;
-  --color-ink: #14201b;
-  --color-ink-2: #3d4a43;
-  --color-ink-3: #5c6a62;
-  --color-line: #dedcd1;
-  --color-line-strong: #c4c1b3;
-  --color-green: #1d5a43;
-  --color-green-strong: #134532;
-  --color-green-soft: #e3efe8;
-  --color-amber: #8a5a00;
-  --color-amber-soft: #fbf0d6;
-  --color-red: #a32a1f;
-  --color-red-soft: #fbe5e1;
-  --color-blue: #214f8a;
-  --color-blue-soft: #e4edf8;
+  --color-paper: #0a0c0b;
+  --color-surface: #121513;
+  --color-sunken: #0e1110;
+  --color-raised: #181c1a;
+  --color-ink: #f2f3ef;
+  --color-ink-2: #c3c8c2;
+  --color-ink-3: #8e968f;
+  --color-line: #232825;
+  --color-line-strong: #353c38;
+  --color-green: #6fdba5;
+  --color-green-strong: #9be8c1;
+  --color-green-soft: #11281d;
+  --color-amber: #f2b955;
+  --color-amber-soft: #2a2010;
+  --color-red: #f58b80;
+  --color-red-soft: #2d1513;
+  --color-blue: #8ab8f5;
+  --color-blue-soft: #121f33;
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -26,7 +28,7 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 html {
@@ -99,7 +101,7 @@ dialog {
   color: var(--color-ink);
 }
 dialog::backdrop {
-  background: rgb(20 32 27 / 0.45);
+  background: rgb(0 0 0 / 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -122,8 +124,23 @@ dialog::backdrop {
   animation: tb-spin 0.9s linear infinite;
 }
 
-/* Print: receipts and invoices print clean, without chrome. */
+/* Print: receipts and invoices print dark on white, without chrome. */
 @media print {
+  :root {
+    color-scheme: light;
+    --color-paper: #ffffff;
+    --color-surface: #ffffff;
+    --color-sunken: #f4f4f1;
+    --color-raised: #ffffff;
+    --color-ink: #14201b;
+    --color-ink-2: #3d4a43;
+    --color-ink-3: #5c6a62;
+    --color-line: #dedcd1;
+    --color-line-strong: #c4c1b3;
+    --color-green: #1d5a43;
+    --color-green-strong: #134532;
+    --color-green-soft: #e3efe8;
+  }
   .no-print {
     display: none !important;
   }
@@ -140,4 +157,42 @@ dialog::backdrop {
     color: inherit;
     text-decoration: none;
   }
+}
+
+/* Landing: one restrained animation that tells the payment story. With reduced motion the global rule
+   above shortens it to an instant, so every step is simply shown in its final state. */
+@keyframes tb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tb-step {
+  animation: tb-rise 0.5s ease-out both;
+}
+@keyframes tb-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.tb-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: tb-draw 0.9s ease-out both;
+}
+
+/* Subtle grid behind the hero, as texture only. */
+.tb-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 70% 30%, black 20%, transparent 70%);
 }

@@ -1,17 +1,17 @@
 import Link from "next/link";
-import { FlowDiagram } from "../components/flow-diagram";
-import { PublicShell } from "../components/site";
-import { LinkButton, TestnetChip } from "../components/ui";
-import { PAYMENT_CHAINS, explorerTxUrl } from "@tallyback/shared";
+import type { ReactNode } from "react";
+import { PublicShell, SOURCE_URL } from "../components/site";
+import { LinkButton } from "../components/ui";
+import { explorerTxUrl } from "@tallyback/shared";
 import { serverGet, type ProofRun } from "../lib/server";
 import { utc } from "../lib/format";
 
 export const revalidate = 30;
 
 const SCENARIO_LABEL: Record<string, string> = {
+  "competing-deposits": "Two competing deposits, one on each network",
   "normal-base": "One payment on Base Sepolia",
   "normal-unichain": "One payment on Unichain Sepolia",
-  "competing-deposits": "Two competing deposits, one on each network",
   excess: "A payment above the invoice amount",
   "partial-then-exact": "A partial payment, then the exact amount",
   expiry: "An invoice reaching its deadline",
@@ -21,262 +21,842 @@ const SCENARIO_LABEL: Record<string, string> = {
   "backend-offline": "Settlement with the application server stopped",
 };
 
+const NET: Record<number, { name: string; dot: string }> = {
+  84532: { name: "Base Sepolia", dot: "#8ab8f5" },
+  1301: { name: "Unichain Sepolia", dot: "#f0a6ca" },
+  5318007: { name: "Reactive Lasna", dot: "#6fdba5" },
+};
+
+type Outcome = "Deposited" | "Decided" | "Released" | "Refunded";
+
+/** The six steps of the recorded race, picked from the run's transaction list in story order. */
+function raceSteps(run: ProofRun) {
+  const L = run.links;
+  const find = (re: RegExp, from = 0) => {
+    for (let i = from; i < L.length; i++) if (re.test(L[i]!.label)) return i;
+    return -1;
+  };
+  const accept = find(/decision.*accept/i);
+  const spec: { re: RegExp; from: number; title: string; outcome: Outcome }[] = [
+    {
+      re: /Deposit received in escrow on Base/i,
+      from: 0,
+      title: "First deposit arrives in the Base escrow",
+      outcome: "Deposited",
+    },
+    {
+      re: /Deposit received in escrow on Unichain/i,
+      from: 0,
+      title: "A second deposit for the same invoice arrives on Unichain",
+      outcome: "Deposited",
+    },
+    {
+      re: /decision.*accept/i,
+      from: 0,
+      title: "Reactive Lasna commits the Base deposit as the payment",
+      outcome: "Decided",
+    },
+    {
+      re: /decision.*refund/i,
+      from: 0,
+      title: "Reactive Lasna marks the Unichain deposit for return",
+      outcome: "Decided",
+    },
+    {
+      re: /Operation applied on Base Sepolia/i,
+      from: Math.max(accept, 0),
+      title: "The Base escrow releases the invoice amount to the merchant",
+      outcome: "Released",
+    },
+    {
+      re: /Operation applied on Unichain Sepolia/i,
+      from: Math.max(accept, 0),
+      title: "The Unichain escrow returns the duplicate to its payer",
+      outcome: "Refunded",
+    },
+  ];
+  return spec
+    .map((s) => {
+      const i = find(s.re, s.from);
+      return i < 0 ? null : { ...s, link: L[i]! };
+    })
+    .filter((s): s is NonNullable<typeof s> => s !== null);
+}
+
 export default async function Home() {
   const runs = await serverGet<ProofRun[]>("/public/proof");
   const live = (runs ?? []).filter(
     (r) => (r.conditions.kind as string) === "live-testnet" && r.status === "passed",
   );
-  const latest = live[0] ?? null;
+  const race = live.find((r) => r.scenario === "competing-deposits") ?? null;
+  const steps = race ? raceSteps(race) : [];
+  const scenarios = [...new Map(live.map((r) => [r.scenario, r])).values()];
 
   return (
     <PublicShell>
-      {/* 1. Hero */}
+      {/* Hero */}
       <section
         aria-labelledby="hero-title"
-        className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pt-20"
+        className="relative overflow-hidden border-b border-line"
       >
-        <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
+        <div aria-hidden="true" className="tb-grid pointer-events-none absolute inset-0" />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-14 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-20">
           <div>
-            <p className="text-[15px] font-medium text-green">
-              Stablecoin invoicing on Base and Unichain
-            </p>
+            <Eyebrow>Tallyback · USDC invoices on Reactive Omni</Eyebrow>
             <h1
               id="hero-title"
-              className="mt-3 text-[40px] font-semibold leading-[1.05] sm:text-5xl lg:text-[56px]"
+              className="mt-5 text-[44px] font-semibold leading-[1.02] tracking-[-0.03em] sm:text-6xl lg:text-[60px]"
             >
-              One USDC invoice. Two ways to pay.
+              One USDC invoice.
+              <br />
+              Get paid once.
             </h1>
-            <p className="mt-5 max-w-xl text-lg text-ink-2">
-              Let your client choose Base or Unichain. Track the payment in one invoice and
-              automatically return duplicate or excess deposits.
+            <p className="mt-6 max-w-xl text-lg text-ink-2">
+              Give clients one payment link for Base Sepolia or Unichain Sepolia. If they pay twice,
+              Tallyback settles one payment and returns the duplicate on the network it came from.
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <ul className="mt-6 grid max-w-xl gap-x-6 gap-y-2 text-[15px] text-ink-2 sm:grid-cols-2">
+              {[
+                "Client picks the network",
+                "One payment settles, decided on-chain",
+                "Duplicates and excess go back",
+                "Every step has a transaction link",
+              ].map((t) => (
+                <li key={t} className="flex items-center gap-2">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-green" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <LinkButton href="/connect">Create a testnet invoice</LinkButton>
-              <LinkButton href="/proof" variant="secondary">
-                See a real payment loop
+              <LinkButton
+                href={race ? `/proof/${race.runId}` : "/proof"}
+                variant="secondary"
+                className="bg-transparent"
+              >
+                View a verified run
               </LinkButton>
             </div>
-            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-2">
-              <TestnetChip />
-              <span>Networks: {PAYMENT_CHAINS.map((c) => c.name).join(" and ")}. USDC only.</span>
-            </div>
+            <p className="mt-5 text-sm text-ink-3">
+              <span className="mr-2 inline-flex items-center rounded-full border border-amber/40 bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">
+                Testnet
+              </span>
+              Circle test USDC only. No real funds.
+            </p>
           </div>
-          <FlowDiagram />
+          <RaceCard runHref={race ? `/proof/${race.runId}` : "/proof"} />
         </div>
       </section>
 
-      {/* 2. Problem */}
-      <section aria-labelledby="problem-title" className="border-y border-line bg-sunken">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-[1fr_1.2fr] md:gap-14">
-          <h2 id="problem-title" className="text-3xl font-semibold sm:text-4xl">
-            One invoice should not create two payments.
-          </h2>
-          <div>
-            <p className="text-lg text-ink-2">
-              Payment retries and separate networks can leave merchants with extra deposits to
-              reconcile. Tallyback holds payments until one settlement decision is made.
-            </p>
-            <p className="mt-4 text-ink-2">
-              A client who pays on one network, gets no confirmation and pays again on another is
-              not a rare case to design away. It is an ordinary retry. The cost lands on the
-              merchant, who has to find the extra deposit and send it back.
-            </p>
-            <p className="mt-5">
-              <Link
-                href="/docs#settlement"
-                className="font-medium text-green underline underline-offset-4"
-              >
-                Read how settlement works
-              </Link>
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. How it works */}
-      <section aria-labelledby="how-title" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <h2 id="how-title" className="max-w-2xl text-3xl font-semibold sm:text-4xl">
-          How an invoice gets paid
-        </h2>
-        <ol className="mt-10 grid gap-8 md:grid-cols-3">
-          {[
-            {
-              t: "Create an invoice",
-              b: "Set the amount, the deadline and a receiving wallet for each network. Sign once with your wallet. The terms are fixed from that moment, so nobody, including us, can redirect the money.",
-            },
-            {
-              t: "Choose a payment network",
-              b: "Your client opens one link and pays from the network where they already hold USDC. Their deposit waits in a contract on that network. Nothing is bridged or converted.",
-            },
-            {
-              t: "Settle once and return the rest",
-              b: "A contract on Reactive Lasna commits the first qualifying payment. The invoice amount is released to you on that payment's network. Duplicates and any excess are sent back to the wallet that deposited them.",
-            },
-          ].map((s, i) => (
-            <li key={s.t} className="border-t-2 border-green pt-5">
-              <p className="text-sm font-medium text-ink-3">Step {i + 1}</p>
-              <h3 className="mt-1 text-xl font-semibold">{s.t}</h3>
-              <p className="mt-2 text-ink-2">{s.b}</p>
-            </li>
-          ))}
-        </ol>
-        <dl className="mt-12 grid gap-x-10 gap-y-5 rounded-[10px] border border-line bg-surface p-6 sm:grid-cols-2">
-          {[
-            [
-              "Deposited",
-              "Your client's USDC is inside the escrow on their network. It has not reached anyone.",
-            ],
-            [
-              "Decided",
-              "Reactive has committed one payment. The decision is recorded and cannot change.",
-            ],
-            [
-              "Delivered",
-              "Reactive has asked each network to move the funds. This takes its own time and can be retried.",
-            ],
-            [
-              "Confirmed",
-              "The transfer happened on the network. Only then does an invoice show as paid.",
-            ],
-          ].map(([k, v]) => (
-            <div key={k}>
-              <dt className="font-semibold">{k}</dt>
-              <dd className="text-ink-2">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      {/* 4. Proof */}
-      <section aria-labelledby="proof-title" className="border-y border-line bg-sunken">
+      {/* Product preview */}
+      <section aria-label="Merchant view preview" className="border-b border-line bg-sunken">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 id="proof-title" className="text-3xl font-semibold sm:text-4xl">
-              Follow every payment and refund.
+          <MerchantPreview />
+          <p className="mt-3 text-center text-xs text-ink-3">
+            Illustrative merchant view. The app shows the same states for your own invoices.
+          </p>
+        </div>
+      </section>
+
+      {/* 01 Who it is for */}
+      <section aria-labelledby="who-title" className="border-b border-line">
+        <div className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <Eyebrow>01 / Who it is for</Eyebrow>
+            <h2
+              id="who-title"
+              className="mt-4 text-4xl font-semibold tracking-[-0.02em] sm:text-5xl"
+            >
+              Your client paid twice.
+              <br />
+              <span className="text-ink-3">You get paid once.</span>
             </h2>
-            <LinkButton href="/proof" variant="secondary">
-              Open transaction evidence
+            <p className="mt-6 max-w-md text-lg text-ink-2">
+              For merchants and freelancers who invoice in USDC and let clients pay from the network
+              where their funds already are.
+            </p>
+          </div>
+          <ol className="space-y-px overflow-hidden rounded-xl border border-line bg-line">
+            {[
+              [
+                "10:02",
+                "Your client pays on Base",
+                "Their wallet shows the transaction as pending. Nothing has confirmed yet.",
+              ],
+              [
+                "10:04",
+                "They try again on Unichain",
+                "It is an ordinary retry. The invoice now has two deposits on two networks.",
+              ],
+              [
+                "Today",
+                "You reconcile it by hand",
+                "Find the extra deposit, work out who sent it, and send it back on the right network.",
+              ],
+              [
+                "Tallyback",
+                "It reconciles itself",
+                "The first qualifying deposit settles the invoice. The second goes back to the wallet that sent it, on its own network.",
+              ],
+            ].map(([when, t, b], i) => (
+              <li key={t} className={`bg-surface p-5 ${i === 3 ? "bg-green-soft" : ""}`}>
+                <p
+                  className={`mono text-xs uppercase tracking-wider ${i === 3 ? "text-green" : "text-ink-3"}`}
+                >
+                  {when}
+                </p>
+                <p className="mt-1 font-semibold">{t}</p>
+                <p className="mt-1 text-[15px] text-ink-2">{b}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* 02 How it works */}
+      <section
+        id="how-it-works"
+        aria-labelledby="how-title"
+        className="scroll-mt-20 border-b border-line"
+      >
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+          <div className="grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-end">
+            <div>
+              <Eyebrow>02 / How it works</Eyebrow>
+              <h2
+                id="how-title"
+                className="mt-4 text-4xl font-semibold tracking-[-0.02em] sm:text-5xl"
+              >
+                Two networks.
+                <br />
+                One decision.
+              </h2>
+            </div>
+            <p className="max-w-md text-lg text-ink-2 lg:justify-self-end">
+              Deposits wait in an escrow on the client&apos;s network. A Reactive contract watches
+              both escrows, commits one payment and tells each escrow what to do.
+            </p>
+          </div>
+          <HubDiagram />
+          <dl className="mt-10 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              [
+                "Deposited",
+                "The client's USDC is in the escrow on their network. Nobody has it yet.",
+              ],
+              ["Decided", "Reactive Lasna has committed one payment. The decision cannot change."],
+              [
+                "Delivered",
+                "Reactive has asked each escrow to release or refund. A failed delivery can be retried.",
+              ],
+              ["Paid", "The release confirmed on-chain. Only then does the invoice show Paid."],
+            ].map(([k, v], i) => (
+              <div key={k} className="bg-surface p-5">
+                <dt className="flex items-center gap-2 font-semibold">
+                  <span className="mono text-xs text-ink-3">0{i + 1}</span>
+                  {k}
+                </dt>
+                <dd className="mt-1.5 text-[15px] text-ink-2">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {/* 03 On-chain proof */}
+      <section id="proof" aria-labelledby="proof-title" className="border-b border-line bg-sunken">
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div>
+              <Eyebrow>03 / On-chain proof</Eyebrow>
+              <h2
+                id="proof-title"
+                className="mt-4 text-4xl font-semibold tracking-[-0.02em] sm:text-5xl"
+              >
+                Don&apos;t take our word for it.
+              </h2>
+              <p className="mt-4 max-w-xl text-lg text-ink-2">
+                Every step below is a real transaction on a public testnet. Open any of them in the
+                network&apos;s explorer.
+              </p>
+            </div>
+            <LinkButton href="/proof" variant="secondary" className="bg-transparent">
+              All verified runs
             </LinkButton>
           </div>
-          {latest ? (
-            <div className="mt-8 rounded-[10px] border border-line bg-surface p-5 sm:p-6">
-              <p className="text-sm text-ink-2">
-                Verified testnet run recorded {utc(latest.startedAt)}. These are actual transaction
-                receipts, not a live replay.
-              </p>
-              <h3 className="mt-2 text-xl font-semibold">
-                {SCENARIO_LABEL[latest.scenario] ?? latest.scenario}
-              </h3>
-              <ul className="mt-4 divide-y divide-line">
-                {latest.links.slice(0, 8).map((l) => (
-                  <li
-                    key={`${l.chainId}-${l.txHash}-${l.label}`}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[15px]"
+
+          <div className="mt-10 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+            <div className="rounded-xl border border-line bg-surface">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
+                <div>
+                  <p className="font-semibold">The two-chain race</p>
+                  <p className="text-sm text-ink-3">
+                    {race
+                      ? `Recorded ${utc(race.startedAt)} on the deployed contracts`
+                      : "No verified race recorded yet"}
+                  </p>
+                </div>
+                {race && (
+                  <Link
+                    href={`/proof/${race.runId}`}
+                    className="text-sm font-medium text-green underline underline-offset-4"
                   >
-                    <span>{l.label}</span>
-                    <a
-                      className="mono text-green underline underline-offset-2"
-                      href={explorerTxUrl(l.chainId, l.txHash)}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    Full trace ({race.links.length} transactions)
+                  </Link>
+                )}
+              </div>
+              {steps.length > 0 ? (
+                <ol className="divide-y divide-line">
+                  {steps.map((s, i) => (
+                    <li
+                      key={s.link.txHash + s.outcome}
+                      className="grid gap-2 px-5 py-4 sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-4"
                     >
-                      {l.txHash.slice(0, 10)}...{l.txHash.slice(-6)}
-                      <span className="sr-only"> (opens in a new tab)</span>
-                    </a>
+                      <span className="mono text-xs text-ink-3">0{i + 1}</span>
+                      <div>
+                        <p className="text-[15px] font-medium">{s.title}</p>
+                        <p className="mt-0.5 flex items-center gap-2 text-sm text-ink-3">
+                          <Dot chainId={s.link.chainId} />
+                          {NET[s.link.chainId]?.name ?? `Chain ${s.link.chainId}`}
+                          <span aria-hidden="true">·</span>
+                          <a
+                            className="mono text-green underline underline-offset-2"
+                            href={explorerTxUrl(s.link.chainId, s.link.txHash)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {s.link.txHash.slice(0, 10)}…{s.link.txHash.slice(-6)}
+                            <span className="sr-only"> (opens in a new tab)</span>
+                          </a>
+                        </p>
+                      </div>
+                      <OutcomeTag outcome={s.outcome} />
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="px-5 py-6 text-ink-2">
+                  Transaction evidence appears here as soon as a verified run is recorded.
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-line bg-surface p-5">
+              <p className="font-semibold">
+                {scenarios.length} scenarios verified on public testnets
+              </p>
+              <p className="mt-1 text-sm text-ink-3">
+                Each record was re-read from the chains after the run.
+              </p>
+              <ul className="mt-4 space-y-1">
+                {scenarios.map((r) => (
+                  <li key={r.runId}>
+                    <Link
+                      href={`/proof/${r.runId}`}
+                      className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-[15px] text-ink-2 hover:bg-raised hover:text-ink"
+                    >
+                      <span>{SCENARIO_LABEL[r.scenario] ?? r.scenario}</span>
+                      <span aria-hidden="true" className="text-ink-3">
+                        →
+                      </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
-              <p className="mt-4 text-sm">
-                <Link
-                  className="font-medium text-green underline underline-offset-4"
-                  href={`/proof/${latest.runId}`}
-                >
-                  See the full trace for this run
-                </Link>
-              </p>
             </div>
-          ) : (
-            <div className="mt-8 rounded-[10px] border border-dashed border-line-strong bg-surface p-6">
-              <p className="font-semibold">No verified testnet run yet.</p>
-              <p className="mt-1 text-ink-2">
-                This page shows real transaction receipts from the deployed contracts as soon as a
-                run is recorded. Nothing here is simulated.
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 5. Product features */}
-      <section aria-labelledby="features-title" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <h2 id="features-title" className="max-w-2xl text-3xl font-semibold sm:text-4xl">
-          Invoices that reconcile themselves
-        </h2>
-        <div className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
-          {[
-            [
-              "Merchant records",
-              "Every invoice, deposit, release and refund is listed with its transaction links, exportable as CSV with raw and formatted amounts.",
-            ],
-            [
-              "Customer receipts",
-              "Each payer gets a receipt that shows what was due, what was deposited, what was released and what was returned, built from on-chain records.",
-            ],
-            [
-              "Expiry and cancellation",
-              "Set a deadline, or cancel an unpaid invoice. A payment Reactive already accepted still settles, and the page says so.",
-            ],
-            [
-              "Recovery you can see",
-              "If a delivery fails, the decision stays recorded and the funds stay in escrow. The same action can be retried, and it cannot pay twice.",
-            ],
-            [
-              "An API and signed webhooks",
-              "Create drafts with an idempotency key, receive an unsigned registration transaction, and fulfil orders only from a confirmed settlement event.",
-            ],
-            [
-              "No custody by us",
-              "Funds sit in contract escrow. Our servers display and notify. They cannot choose a winner, change a recipient or move money.",
-            ],
-          ].map(([t, b]) => (
-            <div key={t}>
-              <h3 className="text-lg font-semibold">{t}</h3>
-              <p className="mt-1.5 text-ink-2">{b}</p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-10 max-w-2xl text-ink-2">
-          No bridge required for these native-chain deposits. Network fees and availability still
-          apply.
-        </p>
-      </section>
-
-      {/* 6. Final CTA */}
-      <section aria-labelledby="cta-title" className="bg-green text-white">
-        <div className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6">
-          <h2 id="cta-title" className="mx-auto max-w-2xl text-3xl font-semibold sm:text-4xl">
-            Create your first testnet invoice.
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-lg text-white/85">
-            Use your own wallet, share a payment link and inspect the actual settlement.
-          </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/connect"
-              className="inline-flex min-h-11 items-center rounded-lg bg-white px-5 py-2.5 font-medium text-green-strong hover:bg-green-soft"
-            >
-              Open merchant workspace
-            </Link>
-            <Link
-              href="/docs"
-              className="inline-flex min-h-11 items-center rounded-lg border border-white/60 px-5 py-2.5 font-medium text-white hover:bg-white/10"
-            >
-              Read developer docs
-            </Link>
           </div>
-          <p className="mt-5 text-sm text-white/80">Testnet · No real funds</p>
+        </div>
+      </section>
+
+      {/* 04 Comparison */}
+      <section aria-labelledby="compare-title" className="border-b border-line">
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+          <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
+            <div>
+              <Eyebrow>04 / The cost of a retry</Eyebrow>
+              <h2
+                id="compare-title"
+                className="mt-4 text-4xl font-semibold tracking-[-0.02em] sm:text-5xl"
+              >
+                What happens when a client pays twice.
+              </h2>
+            </div>
+            <p className="max-w-md text-ink-2 lg:justify-self-end">
+              The usual ways to take USDC on more than one network, compared on the case that costs
+              merchants time.
+            </p>
+          </div>
+          <div className="mt-10 overflow-x-auto rounded-xl border border-line">
+            <table className="w-full min-w-[720px] text-left text-[15px]">
+              <caption className="sr-only">How each approach handles a duplicate payment</caption>
+              <thead className="bg-sunken text-xs uppercase tracking-wider text-ink-3">
+                <tr>
+                  {[
+                    "Approach",
+                    "Client picks the network",
+                    "If they pay twice",
+                    "Who returns the extra",
+                  ].map((h) => (
+                    <th key={h} scope="col" className="px-5 py-3 font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {[
+                  [
+                    "Tallyback",
+                    "Base or Unichain, from one link",
+                    "One deposit settles the invoice",
+                    "The escrow, automatically, on the payer's network",
+                  ],
+                  [
+                    "A wallet address per network",
+                    "Yes, from separate addresses",
+                    "Both payments land in your wallet",
+                    "You, by hand",
+                  ],
+                  [
+                    "A single-network invoice",
+                    "No, one network only",
+                    "Both payments land in your wallet",
+                    "You, by hand",
+                  ],
+                ].map((row, i) => (
+                  <tr key={row[0]} className={i === 0 ? "bg-green-soft" : "bg-surface"}>
+                    {row.map((c, j) => (
+                      <td
+                        key={j}
+                        className={`px-5 py-4 align-top ${j === 0 ? "font-semibold" : "text-ink-2"} ${i === 0 && j > 0 ? "text-ink" : ""}`}
+                      >
+                        {c}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* 05 FAQ */}
+      <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 border-b border-line">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.6fr]">
+          <div>
+            <Eyebrow>05 / Questions</Eyebrow>
+            <h2
+              id="faq-title"
+              className="mt-4 text-4xl font-semibold tracking-[-0.02em] sm:text-5xl"
+            >
+              Before you pay or get paid.
+            </h2>
+          </div>
+          <div className="divide-y divide-line border-y border-line">
+            {FAQ.map(([q, a]) => (
+              <details key={q} className="group py-1">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-medium [&::-webkit-details-marker]:hidden">
+                  {q}
+                  <span
+                    aria-hidden="true"
+                    className="text-xl leading-none text-ink-3 transition-transform group-open:rotate-45"
+                  >
+                    +
+                  </span>
+                </summary>
+                <div className="pb-5 text-ink-2">{a}</div>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Closing CTA */}
+      <section aria-labelledby="cta-title">
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+          <Eyebrow>Tallyback / testnet</Eyebrow>
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-8">
+            <div>
+              <h2
+                id="cta-title"
+                className="text-4xl font-semibold tracking-[-0.02em] sm:text-5xl lg:text-6xl"
+              >
+                Send one invoice. Get paid once.
+              </h2>
+              <p className="mt-4 max-w-xl text-lg text-ink-2">
+                Connect a wallet, create a testnet invoice and pay it from either network. Then
+                check every step on-chain.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <LinkButton href="/connect">Open app</LinkButton>
+              <LinkButton href="/docs" variant="secondary" className="bg-transparent">
+                Read the docs
+              </LinkButton>
+            </div>
+          </div>
         </div>
       </section>
     </PublicShell>
   );
 }
+
+/* ------------------------------------------------------------------------------- pieces */
+
+function Eyebrow({ children }: { children: ReactNode }) {
+  return <p className="mono text-xs uppercase tracking-[0.14em] text-ink-3">{children}</p>;
+}
+
+function Dot({ chainId }: { chainId: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block h-2 w-2 rounded-full"
+      style={{ background: NET[chainId]?.dot ?? "#8e968f" }}
+    />
+  );
+}
+
+function OutcomeTag({ outcome }: { outcome: Outcome }) {
+  const c: Record<Outcome, string> = {
+    Deposited: "border-line-strong text-ink-2",
+    Decided: "border-green/40 text-green",
+    Released: "border-green bg-green-soft text-green-strong",
+    Refunded: "border-blue/50 bg-blue-soft text-blue",
+  };
+  return (
+    <span
+      className={`inline-flex w-fit items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${c[outcome]}`}
+    >
+      {outcome}
+    </span>
+  );
+}
+
+/** Hero illustration: both deposits appear, the decision resolves, one branch releases, one refunds. */
+function RaceCard({ runHref }: { runHref: string }) {
+  const rows: { chainId: number; who: string; what: string; outcome: Outcome; delay: number }[] = [
+    { chainId: 84532, who: "Client", what: "pays 250.00 USDC", outcome: "Deposited", delay: 0.1 },
+    {
+      chainId: 1301,
+      who: "Client, again",
+      what: "pays 250.00 USDC",
+      outcome: "Deposited",
+      delay: 0.6,
+    },
+    {
+      chainId: 5318007,
+      who: "Reactive",
+      what: "commits the Base payment",
+      outcome: "Decided",
+      delay: 1.3,
+    },
+    {
+      chainId: 84532,
+      who: "Merchant",
+      what: "receives 250.00 USDC",
+      outcome: "Released",
+      delay: 2.0,
+    },
+    {
+      chainId: 1301,
+      who: "Client",
+      what: "gets 250.00 USDC back",
+      outcome: "Refunded",
+      delay: 2.5,
+    },
+  ];
+  return (
+    <figure className="rounded-2xl border border-line-strong bg-surface p-2 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.8)]">
+      <div className="rounded-xl border border-line bg-sunken">
+        <div className="flex items-center justify-between border-b border-line px-4 py-3">
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
+            <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
+            <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
+          </div>
+          <p className="mono text-xs text-ink-3">Example · INV-1042 · 250.00 USDC</p>
+        </div>
+        <ol className="space-y-2 p-4">
+          {rows.map((r) => (
+            <li
+              key={r.outcome + r.who + r.chainId}
+              className="tb-step flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2.5"
+              style={{ animationDelay: `${r.delay}s` }}
+            >
+              <div className="min-w-0">
+                <p className="truncate text-[15px]">
+                  <span className="font-medium">{r.who}</span>{" "}
+                  <span className="text-ink-2">{r.what}</span>
+                </p>
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-3">
+                  <Dot chainId={r.chainId} />
+                  {NET[r.chainId]!.name}
+                </p>
+              </div>
+              <OutcomeTag outcome={r.outcome} />
+            </li>
+          ))}
+        </ol>
+        <div
+          className="tb-step flex items-center justify-between gap-3 border-t border-line px-4 py-3 text-sm"
+          style={{ animationDelay: "3s" }}
+        >
+          <span className="font-medium text-green">Invoice paid once</span>
+          <Link href={runHref} className="text-ink-2 underline underline-offset-4 hover:text-ink">
+            See the real transactions
+          </Link>
+        </div>
+      </div>
+      <figcaption className="sr-only">
+        Illustration: a client pays the same invoice on Base and on Unichain. Reactive commits the
+        Base payment, the merchant receives it, and the Unichain payment is refunded.
+      </figcaption>
+    </figure>
+  );
+}
+
+function MerchantPreview() {
+  const nav = ["Overview", "Invoices", "Payments", "Refunds", "Analytics", "Health"];
+  return (
+    <div
+      aria-hidden="true"
+      className="overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-[0_40px_100px_-40px_rgb(0_0_0/0.9)]"
+    >
+      <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+        <div className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
+          <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
+          <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
+        </div>
+        <span className="mono text-xs text-ink-3">tallyback · merchant workspace</span>
+        <span className="rounded-full border border-amber/40 bg-amber-soft px-2 py-0.5 text-[10px] font-medium text-amber">
+          TESTNET
+        </span>
+      </div>
+      <div className="grid md:grid-cols-[200px_1fr]">
+        <div className="hidden border-r border-line bg-sunken p-3 md:block">
+          {nav.map((n) => (
+            <p
+              key={n}
+              className={`rounded-md px-3 py-2 text-sm ${n === "Invoices" ? "bg-green-soft font-medium text-green-strong" : "text-ink-3"}`}
+            >
+              {n}
+            </p>
+          ))}
+        </div>
+        <div className="p-5 sm:p-7">
+          <p className="mono text-xs uppercase tracking-wider text-ink-3">Invoice</p>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-2xl font-semibold">INV-1042 · Brand design sprint</p>
+            <span className="rounded-full border border-green bg-green-soft px-3 py-1 text-sm font-medium text-green-strong">
+              Paid
+            </span>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {[
+              ["Due", "250.00 USDC"],
+              ["Released to you", "250.00 USDC · Base"],
+              ["Returned to payer", "250.00 USDC · Unichain"],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-lg border border-line bg-sunken p-4">
+                <p className="text-xs text-ink-3">{k}</p>
+                <p className="mt-1 font-semibold">{v}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-sm font-semibold">Timeline</p>
+          <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
+            {[
+              ["Deposit received", "Base Sepolia", "Deposited"],
+              ["Deposit received", "Unichain Sepolia", "Deposited"],
+              ["Payment committed by Reactive", "Reactive Lasna", "Decided"],
+              ["Invoice amount released", "Base Sepolia", "Released"],
+              ["Duplicate returned", "Unichain Sepolia", "Refunded"],
+            ].map(([t = "", n = "", o]) => (
+              <li
+                key={t + n}
+                className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+              >
+                <span>
+                  {t} <span className="text-ink-3">· {n}</span>
+                </span>
+                <OutcomeTag outcome={o as Outcome} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** How it works: deposits on two networks feed one Reactive decision, which fans out to outcomes. */
+function HubDiagram() {
+  const top = [
+    { chainId: 84532, t: "Escrow on Base Sepolia", s: "Client deposits USDC" },
+    { chainId: 1301, t: "Escrow on Unichain Sepolia", s: "Client deposits USDC" },
+  ];
+  const bottom = [
+    { t: "Release", s: "Merchant paid on the winning network", tag: "Released" as Outcome },
+    { t: "Refund", s: "Duplicate or excess back to its payer", tag: "Refunded" as Outcome },
+    { t: "Paid", s: "Shown only after the release confirms", tag: "Decided" as Outcome },
+  ];
+  return (
+    <div className="mt-12 rounded-2xl border border-line bg-sunken p-5 sm:p-8">
+      <p className="mono text-xs uppercase tracking-[0.14em] text-ink-3">
+        Deposit → decide → release or refund
+      </p>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:mx-auto lg:max-w-3xl">
+        {top.map((n) => (
+          <div key={n.t} className="rounded-xl border border-line bg-surface p-4 text-center">
+            <p className="flex items-center justify-center gap-2 font-semibold">
+              <Dot chainId={n.chainId} />
+              {n.t}
+            </p>
+            <p className="mt-1 text-sm text-ink-3">{n.s}</p>
+          </div>
+        ))}
+      </div>
+      <Connector />
+      <div className="mx-auto max-w-md rounded-2xl border border-green/50 bg-surface p-5 text-center shadow-[0_0_60px_-20px_rgb(111_219_165/0.35)]">
+        <p className="mono text-xs uppercase tracking-[0.14em] text-green">
+          Reactive Lasna · InvoiceCoordinator
+        </p>
+        <p className="mt-2 text-xl font-semibold">Decides once</p>
+        <p className="mt-1 text-sm text-ink-2">
+          Watches both escrows, commits the first qualifying deposit and requests a callback on each
+          network.
+        </p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs">
+          {["Cannot pay twice", "Same payload on retry", "Anyone can trigger recovery"].map((c) => (
+            <span key={c} className="rounded-full border border-line-strong px-2.5 py-1 text-ink-2">
+              {c}
+            </span>
+          ))}
+        </div>
+      </div>
+      <Connector />
+      <div className="grid gap-4 sm:grid-cols-3">
+        {bottom.map((n) => (
+          <div key={n.t} className="rounded-xl border border-line bg-surface p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold">{n.t}</p>
+              <OutcomeTag outcome={n.tag} />
+            </div>
+            <p className="mt-1 text-sm text-ink-3">{n.s}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-6 grid gap-4 border-t border-line pt-5 text-sm text-ink-2 sm:grid-cols-2">
+        <p>
+          <span className="font-semibold text-ink">Why Reactive Omni.</span> The decision lives in
+          one contract that sees both networks, so no server of ours picks the winner or moves
+          funds.
+        </p>
+        <p>
+          <span className="font-semibold text-ink">Nothing is bridged.</span> Each payment is
+          released or returned on the network it arrived on, in the same token.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Connector() {
+  return (
+    <div aria-hidden="true" className="flex justify-center py-2">
+      <svg width="2" height="36" viewBox="0 0 2 36">
+        <line
+          x1="1"
+          y1="0"
+          x2="1"
+          y2="36"
+          className="stroke-line-strong"
+          strokeWidth="2"
+          strokeDasharray="4 4"
+        />
+      </svg>
+    </div>
+  );
+}
+
+const FAQ: [string, ReactNode][] = [
+  [
+    "Which networks and tokens can clients pay with?",
+    <>
+      Base Sepolia and Unichain Sepolia, in Circle&apos;s test USDC. The settlement decision runs on
+      Reactive Lasna. Everything is testnet; there are no real funds.
+    </>,
+  ],
+  [
+    "When does an invoice show Paid?",
+    <>
+      Only after the release to the merchant has confirmed on-chain. A deposit, or Reactive&apos;s
+      decision on its own, does not mark an invoice paid.
+    </>,
+  ],
+  [
+    "Where do refunds go?",
+    <>
+      Back to the wallet that made the deposit, on the same network and in the same token. A
+      duplicate payment is returned in full; an overpayment has the excess returned.
+    </>,
+  ],
+  [
+    "What happens if a callback fails?",
+    <>
+      The decision stays recorded on Reactive Lasna and the funds stay in escrow. The same operation
+      can be requested again once it is due, by anyone, and it can never pay twice. This was tested
+      live:{" "}
+      <Link href="/proof" className="text-green underline underline-offset-4">
+        see the recovery run
+      </Link>
+      . On the public deployment, scheduled wakeups are off between demo runs to save testnet gas.
+      Deposits, decisions, releases and refunds still happen immediately; automatic retries and
+      deadline closes run when someone triggers them.
+    </>,
+  ],
+  [
+    "How do I get test funds?",
+    <>
+      Test USDC for both networks comes from{" "}
+      <a
+        href="https://faucet.circle.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-green underline underline-offset-4"
+      >
+        Circle&apos;s faucet
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+      . You also need a little Base Sepolia or Unichain Sepolia ETH for network fees.
+    </>,
+  ],
+  [
+    "Does Tallyback hold my money?",
+    <>
+      No. Funds sit in escrow contracts until Reactive decides. Our servers display status and send
+      notifications; they cannot pick a winner, change a recipient or move funds.
+    </>,
+  ],
+  [
+    "Has it been audited?",
+    <>
+      No third-party audit. The contracts are checked with Slither and Mythril, unit, fuzz and
+      invariant tests, and ten scenarios run live on public testnets. See{" "}
+      <a
+        href={`${SOURCE_URL}/blob/main/SECURITY.md`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-green underline underline-offset-4"
+      >
+        SECURITY.md
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+      . Do not use it with real funds.
+    </>,
+  ],
+];

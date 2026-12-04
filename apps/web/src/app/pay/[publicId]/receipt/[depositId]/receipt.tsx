@@ -76,7 +76,7 @@ export function Receipt({ publicId, depositId }: { publicId: string; depositId: 
         </div>
         <div className="flex flex-wrap gap-2 print:hidden">
           <a
-            className="inline-flex min-h-11 items-center rounded-lg bg-green px-4 text-[15px] font-medium text-white hover:brightness-110"
+            className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 text-[15px] font-medium text-paper hover:bg-ink-2"
             href={pdf}
             download
           >

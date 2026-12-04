@@ -5,7 +5,9 @@ import { useState, type ReactNode } from "react";
 import { LinkButton, Logo, TestnetChip } from "./ui";
 
 const nav = [
-  { href: "/proof", label: "Proof" },
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/proof", label: "On-chain proof" },
+  { href: "/#faq", label: "FAQ" },
   { href: "/docs", label: "Docs" },
 ];
 
@@ -41,10 +43,10 @@ export function SiteHeader() {
             rel="noopener noreferrer"
             className="rounded-md px-3 py-2 text-[15px] font-medium text-ink-2 hover:bg-sunken hover:text-ink"
           >
-            Source<span className="sr-only"> (opens in a new tab)</span>
+            GitHub<span className="sr-only"> (opens in a new tab)</span>
           </a>
-          <LinkButton href="/connect" variant="secondary" className="ml-2">
-            Open workspace
+          <LinkButton href="/connect" className="ml-2">
+            Open app
           </LinkButton>
         </nav>
         <button
@@ -64,7 +66,7 @@ export function SiteHeader() {
           className="border-t border-line bg-paper px-4 pb-4 md:hidden"
         >
           <ul className="flex flex-col py-2">
-            {[...nav, { href: "/connect", label: "Open workspace" }].map((n) => (
+            {[...nav, { href: "/connect", label: "Open app" }].map((n) => (
               <li key={n.href}>
                 <Link
                   href={n.href}
@@ -82,7 +84,7 @@ export function SiteHeader() {
                 rel="noopener noreferrer"
                 className="block rounded-md px-3 py-3 text-[16px] font-medium hover:bg-sunken"
               >
-                Source<span className="sr-only"> (opens in a new tab)</span>
+                GitHub<span className="sr-only"> (opens in a new tab)</span>
               </a>
             </li>
           </ul>
@@ -99,7 +101,8 @@ export function SiteFooter() {
         <div>
           <Logo />
           <p className="mt-3 max-w-xs text-sm text-ink-2">
-            Multichain stablecoin invoicing and automatic duplicate-payment refunds.
+            One USDC invoice, payable on Base or Unichain. The merchant is paid once and duplicate
+            deposits go back automatically.
           </p>
           <div className="mt-3">
             <TestnetChip />
@@ -108,17 +111,19 @@ export function SiteFooter() {
         <FooterCol
           title="Product"
           links={[
-            ["/connect", "Open workspace"],
-            ["/proof", "Transaction evidence"],
-            ["/docs", "Documentation"],
+            ["/connect", "Open app"],
+            ["/#how-it-works", "How it works"],
+            ["/proof", "On-chain proof"],
+            ["/#faq", "FAQ"],
           ]}
         />
         <FooterCol
           title="Developers"
           links={[
+            ["/docs", "Documentation"],
             ["/docs#api", "API quickstart"],
             ["/openapi.json", "OpenAPI document"],
-            ["/docs#contracts", "Contracts"],
+            ["/docs#contracts", "Contract addresses"],
           ]}
         />
         <div>
@@ -132,6 +137,16 @@ export function SiteFooter() {
                 rel="noopener noreferrer"
               >
                 Source on GitHub<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </li>
+            <li>
+              <a
+                className="hover:text-ink hover:underline"
+                href={`${SOURCE_URL}/blob/main/SECURITY.md`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Security<span className="sr-only"> (opens in a new tab)</span>
               </a>
             </li>
             <li>
@@ -153,7 +168,8 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-line px-4 py-4 text-center text-sm text-ink-3">
-        Testnet software. Not audited for real funds. Open source under the MIT license.
+        Testnet software on Base Sepolia, Unichain Sepolia and Reactive Lasna. No third-party audit;
+        not for real funds. Open source under the MIT license.
       </div>
     </footer>
   );

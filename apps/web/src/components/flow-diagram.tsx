@@ -47,85 +47,99 @@ export function FlowDiagram() {
             markerHeight="7"
             orient="auto-start-reverse"
           >
-            <path d="M0 0 L10 5 L0 10 z" fill="#3d4a43" />
+            <path className="fill-ink-2" d="M0 0 L10 5 L0 10 z" />
           </marker>
         </defs>
-        <g fontFamily="ui-sans-serif, system-ui, sans-serif" fontSize="13" fill="#14201b">
-          <rect x="8" y="20" width="132" height="52" rx="8" fill="#f2f1ea" stroke="#c4c1b3" />
+        <g className="fill-ink" fontFamily="ui-sans-serif, system-ui, sans-serif" fontSize="13">
+          <rect
+            className="fill-sunken stroke-line-strong"
+            x="8"
+            y="20"
+            width="132"
+            height="52"
+            rx="8"
+          />
           <text x="74" y="44" textAnchor="middle" fontWeight="600">
             Customer
           </text>
-          <text x="74" y="61" textAnchor="middle" fill="#5c6a62">
+          <text className="fill-ink-3" x="74" y="61" textAnchor="middle">
             pays on Base
           </text>
-          <rect x="8" y="228" width="132" height="52" rx="8" fill="#f2f1ea" stroke="#c4c1b3" />
+          <rect
+            className="fill-sunken stroke-line-strong"
+            x="8"
+            y="228"
+            width="132"
+            height="52"
+            rx="8"
+          />
           <text x="74" y="252" textAnchor="middle" fontWeight="600">
             Customer
           </text>
-          <text x="74" y="269" textAnchor="middle" fill="#5c6a62">
+          <text className="fill-ink-3" x="74" y="269" textAnchor="middle">
             pays on Unichain
           </text>
 
           <rect
+            className="fill-surface stroke-green"
             x="188"
             y="20"
             width="132"
             height="52"
             rx="8"
-            fill="#fff"
-            stroke="#1d5a43"
+
             strokeWidth="1.5"
           />
           <text x="254" y="44" textAnchor="middle" fontWeight="600">
             Escrow
           </text>
-          <text x="254" y="61" textAnchor="middle" fill="#5c6a62">
+          <text className="fill-ink-3" x="254" y="61" textAnchor="middle">
             Base Sepolia
           </text>
           <rect
+            className="fill-surface stroke-green"
             x="188"
             y="228"
             width="132"
             height="52"
             rx="8"
-            fill="#fff"
-            stroke="#1d5a43"
+
             strokeWidth="1.5"
           />
           <text x="254" y="252" textAnchor="middle" fontWeight="600">
             Escrow
           </text>
-          <text x="254" y="269" textAnchor="middle" fill="#5c6a62">
+          <text className="fill-ink-3" x="254" y="269" textAnchor="middle">
             Unichain Sepolia
           </text>
 
           <rect
+            className="fill-green-soft stroke-green"
             x="356"
             y="104"
             width="156"
             height="92"
             rx="10"
-            fill="#e3efe8"
-            stroke="#1d5a43"
+
             strokeWidth="1.5"
           />
           <text x="434" y="136" textAnchor="middle" fontWeight="700">
             Coordinator
           </text>
-          <text x="434" y="154" textAnchor="middle" fill="#134532">
+          <text className="fill-green-strong" x="434" y="154" textAnchor="middle">
             Reactive Lasna
           </text>
-          <text x="434" y="174" textAnchor="middle" fill="#134532" fontSize="12">
+          <text className="fill-green-strong" x="434" y="174" textAnchor="middle" fontSize="12">
             decides one winner
           </text>
         </g>
-        <g stroke="#3d4a43" strokeWidth="1.6" fill="none" markerEnd="url(#arrow)">
+        <g className="stroke-ink-2" strokeWidth="1.6" fill="none" markerEnd="url(#arrow)">
           <path d="M140 46 H186" />
           <path d="M140 254 H186" />
           <path d="M320 46 C 380 46, 380 104, 394 104" />
           <path d="M320 254 C 380 254, 380 196, 394 196" />
         </g>
-        <g fontFamily="ui-sans-serif, system-ui, sans-serif" fontSize="12" fill="#3d4a43">
+        <g className="fill-ink-2" fontFamily="ui-sans-serif, system-ui, sans-serif" fontSize="12">
           <text x="254" y="102" textAnchor="middle">
             merchant paid once
           </text>
@@ -139,7 +153,7 @@ export function FlowDiagram() {
           <li key={s.n} className="flex gap-3">
             <span
               aria-hidden="true"
-              className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-green text-[13px] font-semibold text-white"
+              className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-green text-[13px] font-semibold text-paper"
             >
               {s.n}
             </span>

@@ -46,6 +46,8 @@ async function noHorizontalScroll(page: Page) {
 }
 
 async function accessible(page: Page) {
+  // Measure the settled page: entrance animations would otherwise be caught mid-fade.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   const r = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

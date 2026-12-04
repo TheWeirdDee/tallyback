@@ -24,11 +24,11 @@ export function cx(...a: (string | false | null | undefined)[]): string {
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
-  primary: "bg-green text-white hover:bg-green-strong disabled:bg-ink-3/40 disabled:text-white/80",
+  primary: "bg-ink text-paper hover:bg-ink-2 disabled:bg-ink-3/40 disabled:text-paper/80",
   secondary:
     "bg-surface text-ink border border-line-strong hover:bg-sunken disabled:text-ink-3 disabled:bg-sunken",
   ghost: "bg-transparent text-ink hover:bg-sunken disabled:text-ink-3",
-  danger: "bg-red text-white hover:brightness-95 disabled:opacity-50",
+  danger: "bg-red text-paper hover:brightness-110 disabled:opacity-50",
 };
 const base =
   "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[15px] font-medium leading-none transition-colors disabled:cursor-not-allowed min-h-11";
@@ -561,10 +561,10 @@ export function Logo({ className }: { className?: string }) {
   return (
     <span className={cx("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-        <rect width="24" height="24" rx="6" fill="#1d5a43" />
+        <rect width="24" height="24" rx="6" className="fill-green" />
         <path
           d="M6.5 8.5h11M6.5 12h11M6.5 15.5h6.5"
-          stroke="#fff"
+          className="stroke-paper"
           strokeWidth="2"
           strokeLinecap="round"
         />
