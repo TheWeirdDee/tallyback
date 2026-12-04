@@ -109,11 +109,8 @@ export function createKeeper(d: KeeperDeps) {
     balanceWei: null,
     sentLastHour: 0,
   };
-  const data = encodeFunctionData({
-    abi: invoiceCoordinatorAbi,
-    functionName: "processDue",
-    args: [JOBS_PER_CALL],
-  });
+  const dataFor = (jobs: number) =>
+    encodeFunctionData({ abi: invoiceCoordinatorAbi, functionName: "processDue", args: [jobs] });
 
   async function tick(): Promise<TickResult> {
     status.lastCheckAt = now();
@@ -127,24 +124,38 @@ export function createKeeper(d: KeeperDeps) {
       })) as boolean;
       if (cron) return "cron";
 
-      const [base, estimate] = await Promise.all([
+      const [base, full] = await Promise.all([
         probeProcessDue(d.pub, d.coordinator, 0),
         probeProcessDue(d.pub, d.coordinator, JOBS_PER_CALL),
       ]);
-      if (estimate <= base + DUE_MARGIN) return "idle";
+      if (full <= base + DUE_MARGIN) return "idle";
 
       if (sent.length >= d.maxTxPerHour) return "rate-limited";
 
-      const gas = (estimate * 12n) / 10n + GAS_RESERVE + 100_000n;
       const fees = await d.pub.estimateFeesPerGas();
-      const cap = MAX_TX_COST_WEI / gas;
-      const maxFeePerGas = fees.maxFeePerGas > cap ? cap : fees.maxFeePerGas;
-      const maxPriorityFeePerGas =
-        fees.maxPriorityFeePerGas > maxFeePerGas ? maxFeePerGas : fees.maxPriorityFeePerGas;
-      // The node requires gas limit x max fee to be available, although far less is spent.
+      // The node requires gas limit x max fee to be available, although far less is spent. When the
+      // wallet is short, take a smaller bite of the queue (fewer jobs per call) rather than stall.
       const balance = await d.pub.getBalance({ address: d.account.address });
       status.balanceWei = balance.toString();
-      const needed = gas * maxFeePerGas > d.minBalanceWei ? gas * maxFeePerGas : d.minBalanceWei;
+      const plan = (probed: bigint) => {
+        const gas = (probed * 12n) / 10n + GAS_RESERVE + 100_000n;
+        const cap = MAX_TX_COST_WEI / gas;
+        const maxFeePerGas = fees.maxFeePerGas > cap ? cap : fees.maxFeePerGas;
+        const cost = gas * maxFeePerGas;
+        return { gas, maxFeePerGas, needed: cost > d.minBalanceWei ? cost : d.minBalanceWei };
+      };
+      let jobs = JOBS_PER_CALL;
+      let estimate = full;
+      let p = plan(full);
+      for (const smaller of [2, 1]) {
+        if (balance >= p.needed) break;
+        jobs = smaller;
+        estimate = await probeProcessDue(d.pub, d.coordinator, smaller);
+        p = plan(estimate);
+      }
+      const { gas, maxFeePerGas, needed } = p;
+      const maxPriorityFeePerGas =
+        fees.maxPriorityFeePerGas > maxFeePerGas ? maxFeePerGas : fees.maxPriorityFeePerGas;
       if (balance < needed) {
         status.lastError = `work is due but the keeper holds ${balance} wei and needs ${needed} wei available`;
         d.log.warn(
@@ -161,7 +172,7 @@ export function createKeeper(d: KeeperDeps) {
         account: d.account,
         chain: d.wallet.chain,
         to: d.coordinator,
-        data,
+        data: dataFor(jobs),
         gas,
         maxFeePerGas,
         maxPriorityFeePerGas,
@@ -179,7 +190,7 @@ export function createKeeper(d: KeeperDeps) {
       status.lastError = null;
       status.balanceWei = (await d.pub.getBalance({ address: d.account.address })).toString();
       d.log.info(
-        { tx: hash, probed: estimate.toString(), gasUsed: receipt.gasUsed.toString() },
+        { tx: hash, jobs, probed: estimate.toString(), gasUsed: receipt.gasUsed.toString() },
         "keeper processed due coordinator work",
       );
       return "sent";

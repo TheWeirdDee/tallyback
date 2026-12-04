@@ -87,6 +87,18 @@ describe("keeper", () => {
     expect(sendTransaction).not.toHaveBeenCalled();
   });
 
+  it("takes fewer jobs per call when the wallet cannot cover the full batch", async () => {
+    // 8 jobs probe at 1.02M gas (needs about 0.22 lREACT available); 1 job at 312k (about 0.11).
+    const { keeper, sendTransaction } = node({
+      balance: 148_799_920_000_000_000n,
+      probe: (n) => (n === 0 ? BASE : n === 1 ? 312_019n : n === 2 ? 700_000n : 1_021_426n),
+      gasUsed: 300_000n,
+    });
+    expect(await keeper.tick()).toBe("sent");
+    const tx = (sendTransaction.mock.calls[0] as unknown as [{ data: `0x${string}` }])[0];
+    expect(tx.data.endsWith("1".padStart(64, "0"))).toBe(true);
+  });
+
   it("caps transactions per hour", async () => {
     const { keeper, sendTransaction } = node({ probe: (n) => (n ? 200_000n : BASE) });
     for (let i = 0; i < 3; i++) expect(await keeper.tick()).toBe("sent");
