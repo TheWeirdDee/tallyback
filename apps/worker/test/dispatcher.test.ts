@@ -53,7 +53,11 @@ async function seed(url: string, eventId: string) {
     sourceRefs: {},
     payload: { invoiceId: "0x1" },
   });
-  await db.db.insert(webhookTargets).values({ webhookId: h!.id, eventId });
+  // Due one second ago. The column defaults to Postgres now() (microseconds) while the dispatcher compares
+  // with a millisecond JS Date, so a target seeded in the same millisecond was intermittently not yet due.
+  await db.db
+    .insert(webhookTargets)
+    .values({ webhookId: h!.id, eventId, nextAttemptAt: new Date(Date.now() - 1000) });
   return h!.id;
 }
 
