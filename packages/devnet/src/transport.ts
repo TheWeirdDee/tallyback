@@ -308,7 +308,23 @@ export class Transport {
   }
 
   /** One cron wakeup, as the network would emit it. */
-  async cron(): Promise<void> {
+  cron(): Promise<void> {
+    // Cron and the observer send from the same impersonated system account. Queue both
+    // on the same chain so simultaneous polling cannot reuse a transaction nonce.
+    const run = this.chain.then(async () => {
+      if (this.stopped) return;
+      this.busy = true;
+      try {
+        await this.sendCron();
+      } finally {
+        this.busy = false;
+      }
+    });
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
+  private async sendCron(): Promise<void> {
     const lasna = this.dn.lasna;
     const art = artifacts.coordinator();
     const topic = BigInt(this.dn.manifest.lasna.cron.topic0);

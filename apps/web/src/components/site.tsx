@@ -11,7 +11,9 @@ const nav = [
   { href: "/docs", label: "Docs" },
 ];
 
-export const SOURCE_URL = "https://github.com/TheWeirdDee/tallyback";
+import { SOURCE_URL } from "../lib/links";
+
+export { SOURCE_URL };
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);

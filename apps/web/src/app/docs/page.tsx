@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PublicShell, SOURCE_URL } from "../../components/site";
+import { PublicShell } from "../../components/site";
+import { SOURCE_URL } from "../../lib/links";
 import { serverGet } from "../../lib/server";
 import type { Deployment } from "../../lib/queries";
 import { usdc } from "../../lib/format";

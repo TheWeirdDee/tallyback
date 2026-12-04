@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PublicShell, SOURCE_URL } from "../components/site";
+import { PublicShell } from "../components/site";
+import { SOURCE_URL } from "../lib/links";
 import { LinkButton } from "../components/ui";
+import { Faq, type FaqItem } from "../components/faq";
 import { explorerTxUrl } from "@tallyback/shared";
 import { serverGet, type ProofRun } from "../lib/server";
 import { utc } from "../lib/format";
@@ -200,7 +202,7 @@ export default async function Home() {
                 "The first qualifying deposit settles the invoice. The second goes back to the wallet that sent it, on its own network.",
               ],
             ].map(([when, t, b], i) => (
-              <li key={t} className={`bg-surface p-5 ${i === 3 ? "bg-green-soft" : ""}`}>
+              <li key={t} className={`bg-surface p-5 ${i === 3 ? "bg-raised" : ""}`}>
                 <p
                   className={`mono text-xs uppercase tracking-wider ${i === 3 ? "text-green" : "text-ink-3"}`}
                 >
@@ -430,7 +432,7 @@ export default async function Home() {
                     "You, by hand",
                   ],
                 ].map((row, i) => (
-                  <tr key={row[0]} className={i === 0 ? "bg-green-soft" : "bg-surface"}>
+                  <tr key={row[0]} className={i === 0 ? "bg-raised" : "bg-surface"}>
                     {row.map((c, j) => (
                       <td
                         key={j}
@@ -448,35 +450,7 @@ export default async function Home() {
       </section>
 
       {/* 05 FAQ */}
-      <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 border-b border-line">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.6fr]">
-          <div>
-            <Eyebrow>05 / Questions</Eyebrow>
-            <h2
-              id="faq-title"
-              className="mt-4 text-4xl font-semibold tracking-[-0.02em] sm:text-5xl"
-            >
-              Before you pay or get paid.
-            </h2>
-          </div>
-          <div className="divide-y divide-line border-y border-line">
-            {FAQ.map(([q, a]) => (
-              <details key={q} className="group py-1">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-medium [&::-webkit-details-marker]:hidden">
-                  {q}
-                  <span
-                    aria-hidden="true"
-                    className="text-xl leading-none text-ink-3 transition-transform group-open:rotate-45"
-                  >
-                    +
-                  </span>
-                </summary>
-                <div className="pb-5 text-ink-2">{a}</div>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
+      <Faq items={FAQ} />
 
       {/* Closing CTA */}
       <section aria-labelledby="cta-title">
@@ -527,8 +501,8 @@ function Dot({ chainId }: { chainId: number }) {
 function OutcomeTag({ outcome }: { outcome: Outcome }) {
   const c: Record<Outcome, string> = {
     Deposited: "border-line-strong text-ink-2",
-    Decided: "border-green/40 text-green",
-    Released: "border-green bg-green-soft text-green-strong",
+    Decided: "border-line-strong text-ink-2",
+    Released: "border-line-strong bg-raised text-green-strong",
     Refunded: "border-blue/50 bg-blue-soft text-blue",
   };
   return (
@@ -646,7 +620,7 @@ function MerchantPreview() {
           {nav.map((n) => (
             <p
               key={n}
-              className={`rounded-md px-3 py-2 text-sm ${n === "Invoices" ? "bg-green-soft font-medium text-green-strong" : "text-ink-3"}`}
+              className={`rounded-md px-3 py-2 text-sm ${n === "Invoices" ? "bg-raised font-medium text-ink" : "text-ink-3"}`}
             >
               {n}
             </p>
@@ -656,7 +630,7 @@ function MerchantPreview() {
           <p className="mono text-xs uppercase tracking-wider text-ink-3">Invoice</p>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
             <p className="text-2xl font-semibold">INV-1042 · Brand design sprint</p>
-            <span className="rounded-full border border-green bg-green-soft px-3 py-1 text-sm font-medium text-green-strong">
+            <span className="rounded-full border border-line-strong bg-surface px-3 py-1 text-sm font-medium text-green-strong">
               Paid
             </span>
           </div>
@@ -726,7 +700,7 @@ function HubDiagram() {
         ))}
       </div>
       <Connector />
-      <div className="mx-auto max-w-md rounded-2xl border border-green/50 bg-surface p-5 text-center shadow-[0_0_60px_-20px_rgb(111_219_165/0.35)]">
+      <div className="mx-auto max-w-md rounded-xl border border-line-strong bg-surface p-5 text-center">
         <p className="mono text-xs uppercase tracking-[0.14em] text-green">
           Reactive Lasna · InvoiceCoordinator
         </p>
@@ -788,80 +762,181 @@ function Connector() {
   );
 }
 
-const FAQ: [string, ReactNode][] = [
-  [
-    "Which networks and tokens can clients pay with?",
-    <>
-      Base Sepolia and Unichain Sepolia, in Circle&apos;s test USDC. The settlement decision runs on
-      Reactive Lasna. Everything is testnet; there are no real funds.
-    </>,
-  ],
-  [
-    "When does an invoice show Paid?",
-    <>
-      Only after the release to the merchant has confirmed on-chain. A deposit, or Reactive&apos;s
-      decision on its own, does not mark an invoice paid.
-    </>,
-  ],
-  [
-    "Where do refunds go?",
-    <>
-      Back to the wallet that made the deposit, on the same network and in the same token. A
-      duplicate payment is returned in full; an overpayment has the excess returned.
-    </>,
-  ],
-  [
-    "What happens if a callback fails?",
-    <>
-      The decision stays recorded on Reactive Lasna and the funds stay in escrow. The same operation
-      can be requested again once it is due, by anyone, and it can never pay twice. This was tested
-      live:{" "}
-      <Link href="/proof" className="text-green underline underline-offset-4">
-        see the recovery run
-      </Link>
-      . On the public deployment, scheduled wakeups are off between demo runs to save testnet gas.
-      Deposits, decisions, releases and refunds still happen immediately; automatic retries and
-      deadline closes run when someone triggers them.
-    </>,
-  ],
-  [
-    "How do I get test funds?",
-    <>
-      Test USDC for both networks comes from{" "}
-      <a
-        href="https://faucet.circle.com/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-green underline underline-offset-4"
-      >
-        Circle&apos;s faucet
-        <span className="sr-only"> (opens in a new tab)</span>
-      </a>
-      . You also need a little Base Sepolia or Unichain Sepolia ETH for network fees.
-    </>,
-  ],
-  [
-    "Does Tallyback hold my money?",
-    <>
-      No. Funds sit in escrow contracts until Reactive decides. Our servers display status and send
-      notifications; they cannot pick a winner, change a recipient or move funds.
-    </>,
-  ],
-  [
-    "Has it been audited?",
-    <>
-      No third-party audit. The contracts are checked with Slither and Mythril, unit, fuzz and
-      invariant tests, and ten scenarios run live on public testnets. See{" "}
-      <a
-        href={`${SOURCE_URL}/blob/main/SECURITY.md`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-green underline underline-offset-4"
-      >
-        SECURITY.md
-        <span className="sr-only"> (opens in a new tab)</span>
-      </a>
-      . Do not use it with real funds.
-    </>,
-  ],
+const FAQ: FaqItem[] = [
+  {
+    q: "What is Tallyback?",
+    a: (
+      <>
+        A USDC invoice your client can pay on Base Sepolia or Unichain Sepolia. Payments wait in an
+        escrow on the network they were sent on, a Reactive contract commits exactly one of them to
+        you, and anything extra goes back to whoever sent it.
+      </>
+    ),
+  },
+  {
+    q: "Which networks and tokens can clients pay with?",
+    a: (
+      <>
+        Base Sepolia and Unichain Sepolia, in Circle&apos;s test USDC. The settlement decision runs
+        on Reactive Lasna. Everything is testnet; there are no real funds.
+      </>
+    ),
+  },
+  {
+    q: "How fast does a payment settle?",
+    a: (
+      <>
+        In the recorded live race, 4.4 seconds passed from the client submitting the deposit to the
+        merchant&apos;s release confirming on Base Sepolia, including about 2.7 seconds for Reactive
+        to observe the deposit and decide. Times were measured by polling every 2 seconds, so treat
+        them as approximate. Public RPCs and Reactive can be slower on a busy day.
+      </>
+    ),
+  },
+  {
+    q: "What if my client pays twice, on both networks?",
+    a: (
+      <>
+        The first qualifying deposit settles the invoice and is released to you on its network. The
+        second is returned in full to the wallet that sent it, on the network it was sent on. You do
+        nothing. The{" "}
+        <Link href="/proof" className="text-green underline underline-offset-4">
+          recorded two-chain race
+        </Link>{" "}
+        shows this with real transactions.
+      </>
+    ),
+  },
+  {
+    q: "What if they pay too little or too much?",
+    a: (
+      <>
+        A deposit below the invoice amount is returned in full and the invoice stays open for a
+        correct payment. A deposit above it settles the invoice: you receive the invoice amount and
+        the excess goes back to the payer on the same network.
+      </>
+    ),
+  },
+  {
+    q: "When does an invoice show Paid?",
+    a: (
+      <>
+        Only after the release to the merchant has confirmed on-chain. A deposit, or Reactive&apos;s
+        decision on its own, does not mark an invoice paid.
+      </>
+    ),
+  },
+  {
+    q: "Where do refunds go?",
+    a: (
+      <>
+        Back to the wallet that made the deposit, on the same network and in the same token. Nothing
+        is bridged or converted.
+      </>
+    ),
+  },
+  {
+    q: "What happens when an invoice expires or is cancelled?",
+    a: (
+      <>
+        The payment link stops taking payments. Once each escrow has closed the invoice, new
+        deposits are rejected outright; one that arrived before the close is refunded in full. A
+        payment Reactive had already accepted before the deadline or cancellation still settles, and
+        the invoice says so.
+      </>
+    ),
+  },
+  {
+    q: "What happens if a callback fails?",
+    a: (
+      <>
+        The decision stays recorded on Reactive Lasna and the funds stay in escrow. Once it is due,
+        anyone can request the same operation again, with the same payload, and it can never pay
+        twice. This was{" "}
+        <Link href="/proof" className="text-green underline underline-offset-4">
+          tested live
+        </Link>
+        . On the public deployment, scheduled wakeups are off between demo runs to save testnet gas:
+        deposits, decisions, releases and refunds still happen immediately, while automatic retries
+        and deadline closes run when someone triggers them.
+      </>
+    ),
+  },
+  {
+    q: "Why does this need Reactive Omni?",
+    a: (
+      <>
+        A contract on Base cannot see Unichain, and the reverse. Without Reactive, a server would
+        have to watch both networks and decide who gets paid, which means trusting that server. Here
+        one contract on Reactive Lasna sees both escrows, makes the decision and instructs each
+        escrow through callbacks, with roughly one-second blocks.
+      </>
+    ),
+  },
+  {
+    q: "Can I check a payment without trusting this site?",
+    a: (
+      <>
+        Yes. Every step on the proof pages links to the network&apos;s explorer, the contracts are
+        verified on Sourcify, and <span className="mono">pnpm evidence:verify</span> re-reads every
+        recorded run from the chains. The source is on{" "}
+        <a
+          href={SOURCE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-green underline underline-offset-4"
+        >
+          GitHub
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+        .
+      </>
+    ),
+  },
+  {
+    q: "How do I get test funds?",
+    a: (
+      <>
+        Test USDC for both networks comes from{" "}
+        <a
+          href="https://faucet.circle.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-green underline underline-offset-4"
+        >
+          Circle&apos;s faucet
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+        . You also need a little Base Sepolia or Unichain Sepolia ETH for network fees.
+      </>
+    ),
+  },
+  {
+    q: "Does Tallyback hold my money?",
+    a: (
+      <>
+        No. Funds sit in escrow contracts until Reactive decides. Our servers display status and
+        send notifications; they cannot pick a winner, change a recipient or move funds.
+      </>
+    ),
+  },
+  {
+    q: "Has it been audited?",
+    a: (
+      <>
+        No third-party audit. The contracts are checked with Slither and Mythril, 111 unit, fuzz and
+        invariant tests, and ten scenarios run live on public testnets. See{" "}
+        <a
+          href={`${SOURCE_URL}/blob/main/SECURITY.md`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-green underline underline-offset-4"
+        >
+          SECURITY.md
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+        . Do not use it with real funds.
+      </>
+    ),
+  },
 ];

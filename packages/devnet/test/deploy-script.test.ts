@@ -115,6 +115,9 @@ describe("deploy script", () => {
     };
     const crashedStep = Object.entries(state1.steps).find(([, s]) => s.raw && !s.done)!;
     expect(crashedStep[1].tx).toBe(keccak256(crashedStep[1].raw as `0x${string}`));
+    // The crash happened between broadcast and receipt. Let the broadcast transaction be mined before
+    // taking the baseline, otherwise a slow block makes it look like the resume sent it a second time.
+    await dc.lasna.pub.waitForTransactionReceipt({ hash: crashedStep[1].tx as `0x${string}` });
     const nonceBefore = await dc.lasna.pub.getTransactionCount({
       address: dc.accounts.deployer.address,
     });

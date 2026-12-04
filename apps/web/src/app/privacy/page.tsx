@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PublicShell, SOURCE_URL } from "../../components/site";
+import { PublicShell } from "../../components/site";
+import { SOURCE_URL } from "../../lib/links";
 
 export const metadata: Metadata = {
   title: "Privacy",
