@@ -153,10 +153,11 @@ describe("draft validation", () => {
   });
 
   it("returns the same draft for concurrent identical requests and 409 for a different body", async () => {
+    // One body for all ten: draftBody() stamps expiresAt with the current millisecond, so building it per
+    // call made the requests genuinely different whenever they straddled a millisecond (correctly a 409).
+    const body = draftBody({ reference: "INV-CONC" });
     const results = await Promise.all(
-      Array.from({ length: 10 }, () =>
-        createDraft("k-concurrent-1", draftBody({ reference: "INV-CONC" })),
-      ),
+      Array.from({ length: 10 }, () => createDraft("k-concurrent-1", body)),
     );
     expect(
       results.map((r) => r.status),
