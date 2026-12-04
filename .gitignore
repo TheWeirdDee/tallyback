@@ -63,5 +63,4 @@ keystore.pass
 .vercel
 
 # Static analysis reports (CI artifacts)
-packages/contracts/aderyn-report.md
 packages/contracts/mythril/

@@ -133,7 +133,7 @@ path and no administrator function that can move deposits.
 
 Funds are controlled by the contracts alone. The API, database, Redis, webhook worker and web app can read, index,
 prepare unsigned calldata and notify; they cannot sign or redirect a transfer. Details, known limitations and how
-to report an issue: [`SECURITY.md`](SECURITY.md). Static analysis triage: [`docs/security/slither-triage.md`](docs/security/slither-triage.md).
+to report an issue: [`SECURITY.md`](SECURITY.md). Static analysis triage: [Slither](docs/security/slither-triage.md) and [Mythril](docs/security/static-analysis-triage.md).
 
 ## Known limitations
 

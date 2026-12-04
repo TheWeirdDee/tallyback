@@ -56,33 +56,6 @@ jobs:
         working-directory: packages/contracts
         run: slither . --config-file slither.config.json --fail-high
 
-  aderyn:
-    name: Static analysis (Aderyn)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - uses: foundry-rs/foundry-toolchain@v1
-        with:
-          version: v1.10.1
-      - name: Install Aderyn (pinned)
-        run: |
-          curl --proto '=https' --tlsv1.2 -LsSf \
-            https://github.com/cyfrin/aderyn/releases/download/aderyn-v0.6.8/aderyn-installer.sh | sh
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      - name: Aderyn report (findings are triaged in docs/security/static-analysis-triage.md)
-        working-directory: packages/contracts
-        run: |
-          aderyn . --src src -o aderyn-report.md
-          echo "High: $(grep -c '^## H-' aderyn-report.md || true)  Low: $(grep -c '^## L-' aderyn-report.md || true)"
-          grep -E '^## (H|L)-' aderyn-report.md || true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: aderyn-report
-          path: packages/contracts/aderyn-report.md
-
   mythril:
     name: Symbolic analysis (Mythril)
     runs-on: ubuntu-latest
@@ -99,6 +72,7 @@ jobs:
         with:
           python-version: "3.10"
       - run: pip install mythril==0.24.8
+      # Aderyn was evaluated too, but it has been retired upstream and its installer no longer installs.
       - name: Build
         working-directory: packages/contracts
         run: forge build
@@ -112,8 +86,12 @@ jobs:
             jq -r .deployedBytecode.object "out/$n.sol/$n.json" | sed 's/^0x//' > "mythril/$n.hex"
             myth analyze --bin-runtime -f "mythril/$n.hex" --execution-timeout 900 --solver-timeout 20000 \
               -t 2 -o markdown > "mythril/$n.md" || true
-            echo "== $n"; grep -E '^## ' "mythril/$n.md" || echo "no issues reported"
+            echo "== $n"; grep -E '^## ' "mythril/$n.md" | sort | uniq -c || echo "no issues reported"
           done
+          # Two classes are triaged as false positives on via-IR bytecode (see the triage doc). Any other
+          # class of finding fails the build until it is reviewed.
+          new=$(cat mythril/*.md | grep -E '^## ' | grep -vE '^## (Integer Arithmetic Bugs|requirement violation)$' || true)
+          if [ -n "$new" ]; then echo "Untriaged Mythril findings:"; echo "$new"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: mythril-report

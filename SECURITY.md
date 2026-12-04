@@ -33,7 +33,8 @@ re-checked, no redirects), strict CSP and security headers, input size limits, p
 
 ## Known limitations
 
-- No third-party audit. Slither results are triaged in `docs/security/slither-triage.md`.
+- No third-party audit. Slither results are triaged in `docs/security/slither-triage.md` and Mythril results in
+  `docs/security/static-analysis-triage.md`; adversarial fuzz tests are in `packages/contracts/test/fuzz/Adversarial.t.sol`.
 - Reactive's delivery behaviour on the public testnet can change; funds stay in escrow if delivery fails and
   the recorded action can be retried (see `docs/runbook.md`).
 - CI actions are referenced by major version tag. Pin them to commit SHAs (Dependabot is configured) before
