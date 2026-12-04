@@ -1111,10 +1111,10 @@ export function evaluateHealth(
       );
       const kb = typeof co.keeperBalanceWei === "string" ? BigInt(co.keeperBalanceWei) : null;
       if (kb === null) bump("unknown", "The keeper wallet's balance could not be read.");
-      else if (kb < 50_000_000_000_000_000n)
+      else if (kb < 100_000_000_000_000_000n)
         bump(
           "degraded",
-          "The keeper wallet holds less than 0.05 lREACT, so due expiries and retries wait until it is funded.",
+          "The keeper wallet holds less than 0.1 lREACT, so due expiries and retries wait until it is funded.",
         );
     } else if (co.cronEnabled === false)
       reasons.push(

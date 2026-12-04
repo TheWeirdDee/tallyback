@@ -133,15 +133,6 @@ export function createKeeper(d: KeeperDeps) {
       ]);
       if (estimate <= base + DUE_MARGIN) return "idle";
 
-      const balance = await d.pub.getBalance({ address: d.account.address });
-      status.balanceWei = balance.toString();
-      if (balance < d.minBalanceWei) {
-        d.log.warn(
-          { keeper: d.account.address, balanceWei: balance.toString() },
-          "keeper has work due but its balance is below the floor; fund it",
-        );
-        return "low-balance";
-      }
       if (sent.length >= d.maxTxPerHour) return "rate-limited";
 
       const gas = (estimate * 12n) / 10n + GAS_RESERVE + 100_000n;
@@ -150,6 +141,22 @@ export function createKeeper(d: KeeperDeps) {
       const maxFeePerGas = fees.maxFeePerGas > cap ? cap : fees.maxFeePerGas;
       const maxPriorityFeePerGas =
         fees.maxPriorityFeePerGas > maxFeePerGas ? maxFeePerGas : fees.maxPriorityFeePerGas;
+      // The node requires gas limit x max fee to be available, although far less is spent.
+      const balance = await d.pub.getBalance({ address: d.account.address });
+      status.balanceWei = balance.toString();
+      const needed = gas * maxFeePerGas > d.minBalanceWei ? gas * maxFeePerGas : d.minBalanceWei;
+      if (balance < needed) {
+        status.lastError = `work is due but the keeper holds ${balance} wei and needs ${needed} wei available`;
+        d.log.warn(
+          {
+            keeper: d.account.address,
+            balanceWei: balance.toString(),
+            neededWei: needed.toString(),
+          },
+          "keeper has work due but cannot pay for the call; fund it",
+        );
+        return "low-balance";
+      }
       const hash = await d.wallet.sendTransaction({
         account: d.account,
         chain: d.wallet.chain,

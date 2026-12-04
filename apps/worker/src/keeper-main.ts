@@ -21,7 +21,7 @@ const env = z
     DEPLOYMENT_MANIFEST: z.string().default("deployments/testnet.json"),
     KEEPER_POLL_MS: z.coerce.number().int().min(10_000).max(3_600_000).default(60_000),
     KEEPER_MAX_TX_PER_HOUR: z.coerce.number().int().min(1).max(120).default(12),
-    KEEPER_MIN_BALANCE_WEI: z.coerce.bigint().default(50_000_000_000_000_000n),
+    KEEPER_MIN_BALANCE_WEI: z.coerce.bigint().default(100_000_000_000_000_000n),
     LOG_LEVEL: z.string().default("info"),
   })
   .safeParse(process.env);

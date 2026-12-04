@@ -50,23 +50,23 @@ job only when there is work: every minute it measures, with a free `eth_call`, h
 use right now (a small probe contract is injected with a state override, never deployed). When that shows an
 invoice to expire or close, or a retry that is due, it sends `processDue(8)`; otherwise it sends nothing.
 `processDue` is permissionless, so the keeper wallet has no privileges and only pays gas (about 0.1 lREACT for
-a call that does work). It stops after 12 transactions an hour, refuses to send below 0.05 lREACT, and stops
+a call that does work). It stops after 12 transactions an hour, refuses to send unless it holds 0.1 lREACT and the gas limit times the max fee (the Lasna node requires that much to be available), and stops
 draining if a call does much less work than probed.
 
 | Where          | How                                                                                                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Railway        | Service `keeper`: `RAILWAY_DOCKERFILE_PATH=deploy/railway.Dockerfile`, `SERVICE=keeper`, `NODE_ENV=production`, `LASNA_RPC_URL`, `KEEPER_PRIVATE_KEY` (the keeper wallet's key only). |
-| Worker         | `KEEPER_ADDRESS=<keeper address>` (public). Health then shows the keeper and its balance and turns degraded below 0.05 lREACT. The worker and API still hold no key.                  |
+| Worker         | `KEEPER_ADDRESS=<keeper address>` (public). Health then shows the keeper and its balance and turns degraded below 0.1 lREACT. The worker and API still hold no key.                   |
 | Local, by hand | `pnpm keeper --once` drains what is due now from `.secrets/keystores/keeper` (`pnpm wallet:new keeper` creates it); without `--once` it keeps polling.                                |
 
 Optional keeper variables: `KEEPER_POLL_MS` (60000), `KEEPER_MAX_TX_PER_HOUR` (12), `KEEPER_MIN_BALANCE_WEI`
-(5e16). Fund the keeper with `pnpm fund:lreact <keystore> 0.01 --to <keeper address>`.
+(1e17). Fund the keeper with `pnpm fund:lreact <keystore> 0.01 --to <keeper address>`.
 
 ## 4. Health thresholds
 
 The health page and `/api/v1/public/health` report **unknown** when a sample is missing or older than two
 minutes; they never show green without data. Degraded: fewer than ten estimated operations of runway, intake
-paused, no cron wakeup for 30 minutes while cron is on, a keeper below 0.05 lREACT while cron is off, or a
+paused, no cron wakeup for 30 minutes while cron is on, a keeper below 0.1 lREACT while cron is off, or a
 block more than five minutes old. Critical: any debt, fewer than
 three estimated operations, missing subscriptions, an incident flag, or an escrow balance below recorded
 liabilities.

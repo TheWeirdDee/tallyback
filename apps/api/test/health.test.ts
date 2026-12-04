@@ -130,7 +130,7 @@ describe("health evaluation never shows green without evidence", () => {
     expect(funded.reasons.join(" ")).not.toContain("when someone calls processDue");
     const low = lasna("10000000000000000");
     expect(low.status).toBe("degraded");
-    expect(low.reasons.join(" ")).toContain("less than 0.05 lREACT");
+    expect(low.reasons.join(" ")).toContain("less than 0.1 lREACT");
     expect(lasna(null).status).toBe("unknown");
   });
 
