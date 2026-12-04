@@ -121,6 +121,23 @@ describe("scenario library on the isolated harness", () => {
     ).toMatch(/field amount/);
   }, 120_000);
 
+  it("the verifier counts a re-emitted operation result once", async () => {
+    // reemit-replay repeats the release's OperationApplied event without moving tokens again. Summing
+    // every event made the verifier report the release twice (live record of 2026-12-03).
+    const rig = devRig(dn, tx);
+    const run = await runScenario(rig, "reemit-replay");
+    expect(run.status).toBe("passed");
+    const clients = Object.fromEntries(
+      Object.entries(rig.clients).map(([id, c]) => [Number(id), c.pub]),
+    );
+    const applied = run.steps.filter(
+      (s) => s.event === "OperationApplied" && String(s.fields?.kind) === "4",
+    );
+    expect(applied.length).toBe(2);
+    expect(String(applied[0]!.fields!.opId)).toBe(String(applied[1]!.fields!.opId));
+    expect((await verifyRun(run, clients, { allowIsolated: true })).problems).toEqual([]);
+  }, 180_000);
+
   it("merchant mode returns the received USDC and still checks balances relative to the start", async () => {
     const rig = devRig(dn, tx);
     rig.recipientMode = "merchant";

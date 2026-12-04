@@ -62,13 +62,19 @@ export async function verifyRun(
   if (run.status !== "passed") problems.push(`run status is ${run.status}`);
   if (run.failures.length) problems.push(`${run.failures.length} recorded failure(s)`);
 
-  const applied: {
-    chainId: number;
-    kind: number;
-    result: number;
-    amount: bigint;
-    recipient: string;
-  }[] = [];
+  // Keyed by chain and opId. `reemitOperationResult` repeats the OperationApplied event of an operation
+  // that was already applied, without moving tokens again, so each operation counts once. A repeat with
+  // different content is a conflict.
+  const applied = new Map<
+    string,
+    {
+      chainId: number;
+      kind: number;
+      result: number;
+      amount: bigint;
+      recipient: string;
+    }
+  >();
   for (const [i, s] of run.steps.entries()) {
     const where = `step ${i + 1} (${s.label})`;
     const client = clients[s.chainId];
@@ -111,13 +117,23 @@ export async function verifyRun(
                 );
             }
             if (s.event === "OperationApplied") {
-              applied.push({
+              const op = {
                 chainId: s.chainId,
                 kind: Number(d.args.kind),
                 result: Number(d.args.result),
                 amount: BigInt(d.args.amount as bigint),
                 recipient: String(d.args.recipient).toLowerCase(),
-              });
+              };
+              const key = `${s.chainId}:${String(d.args.opId).toLowerCase()}`;
+              const prev = applied.get(key);
+              if (!prev) applied.set(key, op);
+              else if (
+                prev.kind !== op.kind ||
+                prev.result !== op.result ||
+                prev.amount !== op.amount ||
+                prev.recipient !== op.recipient
+              )
+                problems.push(`${where}: operation ${key} reported again with different content`);
             }
           }
         }
@@ -132,7 +148,7 @@ export async function verifyRun(
   // Allocation recomputed from the escrows' own events: release is kind 4, refund is kind 5, result 1 = applied.
   const got = (kind: number) => {
     const m: Record<string, bigint> = {};
-    for (const a of applied)
+    for (const a of applied.values())
       if (a.kind === kind && a.result === 1)
         m[`${a.chainId}:${a.recipient}`] = (m[`${a.chainId}:${a.recipient}`] ?? 0n) + a.amount;
     return m;
