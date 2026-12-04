@@ -145,7 +145,9 @@ test("hosted app: register, race two deposits on two networks, one settles, one 
   await m.page.goto(invoiceUrl);
   await expect(async () => {
     await m.page.reload();
-    await expect(m.page.getByText("Paid", { exact: true }).first()).toBeVisible({ timeout: 5_000 });
+    await expect(
+      m.page.getByText("Paid. The invoice amount reached your receiving wallet."),
+    ).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 300_000, intervals: [5_000] });
   lap("merchant invoice shows Paid");
 
