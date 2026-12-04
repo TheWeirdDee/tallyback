@@ -1,9 +1,11 @@
 # Never upload secrets, wallets or local state to Railway.
+Tallyback-PRD.md
 .env
 .env.*
 !.env.example
 .secrets
 .scratch
+.private
 *.tgz
 *.tar.gz
 *.zip
@@ -17,6 +19,7 @@ keystores
 node_modules
 **/node_modules
 **/.next
+**/.dev-ui
 packages/contracts/lib
 packages/contracts/out
 packages/contracts/cache

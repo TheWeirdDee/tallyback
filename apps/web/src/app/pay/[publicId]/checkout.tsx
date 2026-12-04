@@ -381,9 +381,26 @@ function PayPanel({
         setLive("Waiting for approval confirmation.");
         const r = await sendTx({ chainId, to: step.to, data: step.data });
         if (r.status !== "success") throw new Error("The approval was reverted.");
-        // The approval is its own confirmed step. The payer then chooses to sign the deposit.
+        // The approval is its own confirmed step. The payer then chooses to sign the deposit. The
+        // payment is prepared from a public RPC that can lag the receipt by a few blocks, so keep
+        // asking until the new allowance is visible instead of offering a second approval.
+        setLive("Approval confirmed. Waiting for the network to show the new allowance.");
+        let ready = false;
+        for (let attempt = 0; attempt < 60 && !ready; attempt++) {
+          const fresh = await prep.refetch();
+          ready = !!fresh.data && !fresh.data.needsApproval;
+          if (!ready) await new Promise((res) => setTimeout(res, 2_000));
+        }
         await qc.invalidateQueries({ queryKey: ["pay-prep"] });
-        setMessage({ tone: "neutral", text: "Approval confirmed. Now sign the deposit." });
+        setMessage(
+          ready
+            ? { tone: "neutral", text: "Approval confirmed. Now sign the deposit." }
+            : {
+                tone: "amber",
+                text: "Approval confirmed, but the network has not shown it yet. Wait a moment and reload before approving again.",
+              },
+        );
+        setLive("");
         return;
       }
       const dep = current.steps.find((s) => s.type === "deposit")!;
@@ -447,7 +464,7 @@ function PayPanel({
           {i.chainOptions.map((o) => (
             <label
               key={o.chainId}
-              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-green ${chainId === o.chainId ? "border-green bg-green-soft" : "border-line-strong bg-surface"}`}
+              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-green ${chainId === o.chainId ? "border-ink-2 bg-raised" : "border-line-strong bg-surface"}`}
             >
               <input
                 type="radio"

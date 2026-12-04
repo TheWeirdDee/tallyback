@@ -35,6 +35,7 @@ blob-report/
 
 # private working files, never part of the public repo
 .private/
+/Tallyback-PRD.md
 .scratch/
 
 # deployment bookkeeping that is not a published manifest

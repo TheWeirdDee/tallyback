@@ -176,7 +176,7 @@ export default async function ProofPage({
               <nav aria-label="Filter runs by scenario" className="mb-4 flex flex-wrap gap-2">
                 <Link
                   href="/proof#runs"
-                  className={`rounded-full border px-3 py-1.5 text-sm ${!scenario ? "border-green bg-green-soft font-medium" : "border-line-strong"}`}
+                  className={`rounded-full border px-3 py-1.5 text-sm ${!scenario ? "border-ink-2 bg-raised font-medium" : "border-line-strong"}`}
                   aria-current={!scenario ? "page" : undefined}
                 >
                   All scenarios
@@ -185,7 +185,7 @@ export default async function ProofPage({
                   <Link
                     key={s}
                     href={`/proof?scenario=${s}#runs`}
-                    className={`rounded-full border px-3 py-1.5 text-sm ${scenario === s ? "border-green bg-green-soft font-medium" : "border-line-strong"}`}
+                    className={`rounded-full border px-3 py-1.5 text-sm ${scenario === s ? "border-ink-2 bg-raised font-medium" : "border-line-strong"}`}
                     aria-current={scenario === s ? "page" : undefined}
                   >
                     {SCENARIOS[s] ?? s}

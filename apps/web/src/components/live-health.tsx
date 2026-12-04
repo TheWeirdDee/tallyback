@@ -15,7 +15,7 @@ const label = {
 /** Public, read-only network status. Missing samples are shown as unknown, never as healthy. */
 export function LiveHealth() {
   const q = useGet<Health>(["health-public"], "/public/health", { refetchMs: 20_000 });
-  if (q.isError && !q.data)
+  if (q.isError)
     return (
       <ErrorBlock
         message="Live status is delayed."
@@ -28,7 +28,8 @@ export function LiveHealth() {
   return (
     <div className="space-y-4">
       <Banner tone={tone[h.overall]} live="off" title={`Overall: ${label[h.overall]}`}>
-        Sampled {relative(h.asOf)}. Indexer lag: {secondsLabel(h.indexer.lagSeconds)}. Open
+        Updated {relative(h.asOf)}. Indexer lag:{" "}
+        {h.indexer.lagSeconds === null ? "Unknown" : secondsLabel(h.indexer.lagSeconds)}. Open
         incidents: {h.openIncidents}.
       </Banner>
       <ul className="grid gap-4 md:grid-cols-3">

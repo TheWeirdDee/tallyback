@@ -20,7 +20,7 @@ import { PageTitle } from "../../../components/app-shell";
 import { useGet, type Health, type HealthChain } from "../../../lib/queries";
 import { useDeployment } from "../../../lib/deployment";
 import { describeWalletError, useWalletTx } from "../../../lib/wallet-tx";
-import { relative, secondsLabel } from "../../../lib/format";
+import { relative, secondsLabel, utc } from "../../../lib/format";
 
 const tone = { healthy: "green", degraded: "amber", critical: "red", unknown: "neutral" } as const;
 const label = {
@@ -58,10 +58,11 @@ function Content({ h }: { h: Health }) {
   return (
     <>
       <Banner tone={tone[h.overall]} title={`Overall: ${label[h.overall]}`} live="off">
-        Sampled {relative(h.asOf)}. Indexer lag: {secondsLabel(h.indexer.lagSeconds)}. Open
+        Updated {relative(h.asOf)}. Indexer lag:{" "}
+        {h.indexer.lagSeconds === null ? "Unknown" : secondsLabel(h.indexer.lagSeconds)}. Open
         incidents: {h.openIncidents}.
       </Banner>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {h.chains.map((c) => (
           <ChainCard key={c.chainId} c={c} />
         ))}
@@ -88,7 +89,9 @@ function ChainCard({ c }: { c: HealthChain }) {
       let value: string | undefined;
       if (kind === "fund") {
         try {
-          value = parseEther(amount).toString();
+          const parsed = parseEther(amount);
+          if (parsed <= 0n) throw new Error("Amount must be positive");
+          value = parsed.toString();
         } catch {
           setMsg({ kind: "error", text: `Enter an amount in ${symbol}, for example 0.1.` });
           return;
@@ -132,7 +135,11 @@ function ChainCard({ c }: { c: HealthChain }) {
       ) : null}
       <dl className="mt-4 space-y-3 text-[15px]">
         <Row k="Contract">
-          <HashText value={c.contract} chainId={c.chainId} kind="address" />
+          {c.contract ? (
+            <HashText value={c.contract} chainId={c.chainId} kind="address" />
+          ) : (
+            "Unknown"
+          )}
         </Row>
         <Row k="Latest block">
           {c.headBlock ?? "Unknown"}
@@ -149,9 +156,36 @@ function ChainCard({ c }: { c: HealthChain }) {
         ) : null}
         <Row k="Debt">{c.debtWei !== null ? `${formatEther(debt)} ${symbol}` : "Unknown"}</Row>
         {c.estimatedOperations !== null ? (
-          <Row k="Estimated operations covered by reserves">{c.estimatedOperations}</Row>
+          <Row k="Estimated operations covered">{c.estimatedOperations}</Row>
         ) : null}
         <Row k="Sampled">{c.sampledAt ? relative(c.sampledAt) : "Never"}</Row>
+        {c.chainId === LASNA_ID ? (
+          <>
+            <Row k="Event subscriptions">
+              {c.details?.subscriptions === "confirmed"
+                ? "Confirmed"
+                : c.details?.subscriptions === "missing"
+                  ? "Missing"
+                  : "Unknown"}
+            </Row>
+            <Row k="Automatic wakeups">
+              {c.details?.cronEnabled === true
+                ? "Enabled"
+                : c.details?.cronEnabled === false
+                  ? "Off. Retries and closes require processDue"
+                  : "Unknown"}
+            </Row>
+            <Row k="Last confirmed wakeup">
+              {typeof c.details?.lastCronAt === "number" && c.details.lastCronAt > 0
+                ? utc(new Date(c.details.lastCronAt * 1000))
+                : "No confirmed wakeup"}
+            </Row>
+            <Row k="Queued retries">{String(c.details?.retryQueue ?? "Unknown")}</Row>
+            <Row k="Invoices awaiting scheduled processing">
+              {String(c.details?.expiryQueue ?? "Unknown")}
+            </Row>
+          </>
+        ) : null}
       </dl>
       {target ? (
         <div className="mt-5 space-y-3 border-t border-line pt-4">

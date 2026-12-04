@@ -47,7 +47,9 @@ async function noHorizontalScroll(page: Page) {
 
 async function accessible(page: Page) {
   // Measure the settled page: entrance animations would otherwise be caught mid-fade.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
   const r = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -137,6 +139,30 @@ for (const vp of VIEWPORTS) {
     }
   });
 }
+
+test("desktop navigation stays in place while workspace content scrolls", async () => {
+  const p = merchant.page;
+  await p.setViewportSize({ width: 1440, height: 700 });
+  await p.goto("/app/health");
+  await expect(p.locator(".animate-pulse")).toHaveCount(0);
+  const nav = p.getByRole("navigation", { name: "Workspace" });
+  const before = await nav.boundingBox();
+  const main = p.locator("#main");
+  await main.evaluate((el) => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "1500px";
+    spacer.dataset.scrollTest = "true";
+    el.appendChild(spacer);
+    el.scrollTop = 500;
+  });
+  expect(await main.evaluate((el) => el.scrollTop)).toBe(500);
+  expect((await nav.boundingBox())?.y).toBe(before?.y);
+  await expect(nav.getByRole("link", { name: "Developers", exact: true })).toBeInViewport();
+  await main.evaluate((el) => {
+    el.querySelector('[data-scroll-test="true"]')?.remove();
+    el.scrollTop = 0;
+  });
+});
 
 test("every internal link on the public pages resolves, and external links are safe", async ({
   page,

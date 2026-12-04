@@ -905,7 +905,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
         );
       }
       const rank = { healthy: 0, degraded: 1, unknown: 2, critical: 3 } as const;
-      const overall = out.reduce<"healthy" | "degraded" | "critical" | "unknown">(
+      let overall = out.reduce<"healthy" | "degraded" | "critical" | "unknown">(
         (a, s) => (rank[s.status] > rank[a] ? s.status : a),
         "healthy",
       );
@@ -918,11 +918,17 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
         )[0]!.n,
       );
       const streams = (await c.db.db.select().from(checkpoints)).length;
+      const lagSeconds = await indexerAgeSeconds(c);
+      if (incidents > 0) overall = "critical";
+      else if (overall !== "critical" && (lagSeconds === null || streams < defs.length))
+        overall = "unknown";
+      else if (overall === "healthy" && lagSeconds !== null && lagSeconds > 60)
+        overall = "degraded";
       return {
         data: {
           overall,
           chains: out,
-          indexer: { lagSeconds: await indexerAgeSeconds(c), streams },
+          indexer: { lagSeconds, streams },
           openIncidents: incidents,
           deployment: {
             id: c.manifest.deploymentId,
@@ -1058,11 +1064,13 @@ export function evaluateHealth(
       reasons: [`The chain could not be read: ${String(d.error ?? "RPC error")}`],
     };
 
-  let status: "healthy" | "degraded" | "critical" = "healthy";
-  const bump = (s: "degraded" | "critical", why: string) => {
+  let status: "healthy" | "degraded" | "critical" | "unknown" = "healthy";
+  const rank = { healthy: 0, degraded: 1, unknown: 2, critical: 3 } as const;
+  const bump = (s: "degraded" | "critical" | "unknown", why: string) => {
     reasons.push(why);
-    if (s === "critical" || status === "healthy") status = s;
+    if (rank[s] > rank[status]) status = s;
   };
+  if (d.debtWei === null || d.debtWei === undefined) bump("unknown", "Debt could not be read.");
   const debt = d.debtWei ? BigInt(d.debtWei as string) : null;
   if (debt !== null && debt > 0n)
     bump("critical", "Debt is outstanding: callbacks and reactions stop until it is covered.");
@@ -1084,14 +1092,15 @@ export function evaluateHealth(
   if (est !== null) {
     if (est < 3) bump("critical", `Funds cover about ${est} more operations.`);
     else if (est < 10) bump("degraded", `Funds cover about ${est} more operations.`);
-  } else reasons.push("Funding runway could not be estimated.");
+  } else bump("unknown", "Funding runway could not be estimated.");
   if (d.coordinator) {
     const co = d.coordinator as Record<string, unknown>;
     if (co.incidentFlagged) bump("critical", "The coordinator flagged an incident.");
     if (co.intakePaused) bump("degraded", "New registrations are paused.");
     if (co.subscriptions === "missing")
       bump("critical", "Expected event subscriptions are missing.");
-    if (co.subscriptions === "unknown") reasons.push("Subscriptions could not be confirmed.");
+    if (co.subscriptions !== "confirmed" && co.subscriptions !== "missing")
+      bump("unknown", "Subscriptions could not be confirmed.");
     const lastCron = Number(co.lastCronAt ?? 0);
     if (co.cronEnabled && lastCron > 0 && now.getTime() / 1000 - lastCron > 1800)
       bump("degraded", "The last cron wakeup is more than 30 minutes old.");

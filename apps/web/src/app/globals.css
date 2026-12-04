@@ -126,6 +126,13 @@ dialog::backdrop {
 
 /* Print: receipts and invoices print dark on white, without chrome. */
 @media print {
+  .app-workspace,
+  .app-workspace > div,
+  .app-workspace main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
   :root {
     color-scheme: light;
     --color-paper: #ffffff;

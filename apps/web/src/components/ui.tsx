@@ -144,7 +144,7 @@ export function PageHeader({
 
 type Tone = "green" | "amber" | "red" | "blue" | "neutral";
 const tones: Record<Tone, string> = {
-  green: "bg-green-soft text-green-strong border-green/25",
+  green: "bg-surface text-green-strong border-line",
   amber: "bg-amber-soft text-amber border-amber/30",
   red: "bg-red-soft text-red border-red/30",
   blue: "bg-blue-soft text-blue border-blue/25",
@@ -241,7 +241,10 @@ export function Banner({
   return (
     <div
       role={live === "assertive" ? "alert" : live === "polite" ? "status" : undefined}
-      className={cx("rounded-lg border px-4 py-3 text-[15px]", tones[tone])}
+      className={cx(
+        "rounded-lg border px-4 py-3 text-[15px]",
+        tone === "green" ? "border-line bg-surface text-ink-2 [&_p]:text-ink" : tones[tone],
+      )}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -444,7 +447,7 @@ export function HashText({
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="mono break-hash text-green underline decoration-green/40 underline-offset-2 hover:decoration-green"
+          className="mono break-hash text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink hover:decoration-ink-2"
           title={value}
         >
           {text}

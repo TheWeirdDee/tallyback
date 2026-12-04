@@ -159,7 +159,7 @@ export async function sampleChain(
         lastCronAt: Number(lastCron),
         expiryQueue: q[0].toString(),
         retryQueue: q[1].toString(),
-        subscriptions: await checkSubscriptions(client, manifest),
+        subscriptions: await checkSubscriptions(client, manifest, Boolean(cron)),
       };
     } else if (def) {
       const r = (fn: string) =>
@@ -207,12 +207,13 @@ export async function sampleChain(
 }
 
 /**
- * Confirms the coordinator's five subscriptions through the Reactive-specific `rnk_getFilters` RPC.
+ * Confirms event subscriptions and, when enabled, cron through the Reactive-specific RPC.
  * Returns `unknown` when the RPC is unavailable (for example on the local harness).
  */
-async function checkSubscriptions(
+export async function checkSubscriptions(
   client: PublicClient,
   manifest: DeploymentManifest,
+  cronEnabled: boolean,
 ): Promise<"confirmed" | "missing" | "unknown"> {
   try {
     const res = (await client.request({
@@ -243,7 +244,7 @@ async function checkSubscriptions(
       has(manifest.base.chainId, manifest.base.escrow.address, OPERATION_APPLIED_TOPIC) &&
       has(manifest.unichain.chainId, manifest.unichain.escrow.address, DEPOSIT_RECEIVED_TOPIC) &&
       has(manifest.unichain.chainId, manifest.unichain.escrow.address, OPERATION_APPLIED_TOPIC) &&
-      has(LASNA_ID, LASNA.cronEmitter, manifest.lasna.cron.topic0);
+      (!cronEnabled || has(LASNA_ID, LASNA.cronEmitter, manifest.lasna.cron.topic0));
     return ok ? "confirmed" : "missing";
   } catch {
     return "unknown";

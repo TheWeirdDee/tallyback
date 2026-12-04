@@ -13,13 +13,16 @@
     "incremental": true
   },
   "include": [
+    ".next/types/**/*.ts",
     "e2e",
+    "e2e-ui",
     "next-env.d.ts",
     "next.config.ts",
     "playwright.config.ts",
+    "playwright.ui.config.ts",
     "src",
     "tests",
-    ".next/types/**/*.ts"
+    ".dev-ui/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

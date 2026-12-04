@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           key={n.href}
           href={n.href}
           aria-current={isActive(path, n.href) ? "page" : undefined}
-          className="rounded-lg px-3 py-2.5 text-[15px] font-medium text-ink-2 hover:bg-sunken hover:text-ink aria-[current=page]:bg-green-soft aria-[current=page]:text-green-strong"
+          className="rounded-md px-3 py-2.5 text-[15px] font-medium text-ink-2 hover:bg-raised hover:text-ink aria-[current=page]:bg-raised aria-[current=page]:text-ink"
         >
           {n.label}
         </Link>
@@ -126,14 +126,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-dvh bg-paper">
+    <div className="app-workspace min-h-dvh bg-paper lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
       >
         Skip to content
       </a>
-      <header className="no-print sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
+      <header className="no-print sticky top-0 z-30 shrink-0 border-b border-line bg-paper/95 backdrop-blur">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-3">
             <button
@@ -183,7 +183,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         {open && (
-          <div id="app-nav" className="border-t border-line bg-paper px-4 py-3 lg:hidden">
+          <div
+            id="app-nav"
+            className="max-h-[calc(100dvh-5rem)] overflow-y-auto border-t border-line bg-paper px-4 py-3 lg:hidden"
+          >
             <div className="mb-3 lg:hidden">
               <label htmlFor="ws-m" className="mb-1 block text-sm font-medium">
                 Workspace
@@ -213,15 +216,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
       </header>
-      <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
-        <aside className="no-print hidden border-r border-line px-3 py-6 lg:block">{nav}</aside>
+      <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[14rem_minmax(0,1fr)] lg:overflow-hidden">
+        <aside className="no-print hidden overflow-y-auto border-r border-line px-3 py-6 lg:block">
+          {nav}
+        </aside>
         <main
           id="main"
           tabIndex={-1}
-          className="min-w-0 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8"
+          className="min-w-0 scroll-pt-6 px-4 py-6 outline-none sm:px-6 lg:overflow-y-auto lg:px-8 lg:py-8"
         >
           <div className="mx-auto max-w-5xl space-y-5">
-            <HealthBanner />
+            {path !== "/app/health" && <HealthBanner />}
             {children}
           </div>
         </main>

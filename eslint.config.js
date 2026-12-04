@@ -6,6 +6,9 @@ export default tseslint.config(
     ignores: [
       "**/node_modules/**",
       "**/.next/**",
+      "**/.dev-ui/**",
+      ".scratch/**",
+      ".secrets/**",
       "**/dist/**",
       "**/coverage/**",
       "packages/contracts/**",

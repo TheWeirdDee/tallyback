@@ -170,6 +170,27 @@ test("settings save and persist", async () => {
   await expect(p.getByLabel("Default expiry (hours)")).toHaveValue("48");
 });
 
+test("merchant can verify and import a registered invoice from the invoice list", async () => {
+  const p = merchant.page;
+  await createInvoice(p, { reference: "E2E-IMPORT-1", amount: "2.00" });
+  const detailPath = new URL(p.url()).pathname;
+  const id = detailPath.split("/").at(-1)!;
+  const me = (await (await p.request.get("/api/v1/me")).json()) as {
+    data: { workspaces: { id: string }[] };
+  };
+  const wid = me.data.workspaces[0]!.id;
+  const detail = (await (
+    await p.request.get(`/api/v1/workspaces/${wid}/invoices/${id}`)
+  ).json()) as { data: { invoiceId: string } };
+  await p.goto("/app/invoices");
+  await p.getByRole("button", { name: "Import invoice", exact: true }).click();
+  const dialog = p.getByRole("dialog");
+  await dialog.getByLabel("On-chain invoice ID").fill(detail.data.invoiceId);
+  await dialog.getByRole("button", { name: "Verify and import" }).click();
+  await expect(p).toHaveURL(new RegExp(`${detailPath}$`));
+  await expect(p.getByRole("heading", { name: /E2E-IMPORT-1/ })).toBeVisible();
+});
+
 test("cancelling an unpaid invoice closes the payment link", async ({ browser }) => {
   const p = merchant.page;
   const l = await createInvoice(p, { reference: "E2E-CANCEL-1", amount: "4.00" });

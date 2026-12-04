@@ -25,6 +25,13 @@ const escrow = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("health evaluation never shows green without evidence", () => {
+  it("does not report healthy when debt or funding runway cannot be checked", () => {
+    expect(evaluateHealth(def, escrow({ debtWei: null }), now).status).toBe("unknown");
+    expect(evaluateHealth(def, escrow({ gasPriceWei: null }), now).status).toBe("unknown");
+    expect(evaluateHealth(def, escrow({ debtWei: "1", gasPriceWei: null }), now).status).toBe(
+      "critical",
+    );
+  });
   it("is unknown without a sample, with a stale sample, or when the chain was unreachable", () => {
     expect(evaluateHealth(def, null, now).status).toBe("unknown");
     expect(
@@ -98,7 +105,7 @@ describe("health evaluation never shows green without evidence", () => {
     expect(r.reasons.join(" ")).toContain("Cron wakeups are off");
   });
 
-  it("treats missing subscriptions as critical and unconfirmed ones as a caveat, not as green proof", () => {
+  it("treats missing subscriptions as critical and unconfirmed ones as unknown", () => {
     const coord = (subscriptions: string, extra: Record<string, unknown> = {}) => ({
       ...escrow({
         escrow: undefined,
@@ -117,6 +124,7 @@ describe("health evaluation never shows green without evidence", () => {
       "critical",
     );
     const unconfirmed = evaluateHealth({ id: 5318007, name: "Lasna" }, coord("unknown"), now);
+    expect(unconfirmed.status).toBe("unknown");
     expect(unconfirmed.reasons.join(" ")).toContain("Subscriptions could not be confirmed");
     expect(
       evaluateHealth(

@@ -259,6 +259,104 @@ function statusCondition(status: string) {
 export function registerInvoiceRoutes(app: FastifyInstance, ctx: AppContext): void {
   defineRoute(app, ctx, {
     method: "POST",
+    path: "/workspaces/{wid}/invoices/import",
+    summary: "Recover an owned invoice from verified coordinator terms",
+    tags: ["Invoices"],
+    auth: "owner",
+    params: wid,
+    body: z.object({
+      invoiceId: hash32,
+      reference: z.string().trim().min(1).max(64).optional(),
+      title: z.string().trim().min(1).max(140).optional(),
+    }),
+    response: z.object({ id: uuid, publicId: z.string(), imported: z.boolean() }),
+    handler: async ({ app: c, workspaceId, body }) => {
+      const invoiceId = body.invoiceId.toLowerCase() as Hex;
+      const merchant = await ownerWallet(c, workspaceId!);
+      const chain = await readOnchainInvoice(c, invoiceId);
+      if (chain.phase === 0 || chain.terms.merchant.toLowerCase() !== merchant.toLowerCase())
+        throw notFound("No invoice owned by this wallet was found on the coordinator.");
+      if (
+        computeInvoiceId({
+          coordinator: coordinatorAddress(c.manifest),
+          merchant: chain.terms.merchant,
+          salt: chain.terms.salt,
+        }).toLowerCase() !== invoiceId ||
+        computeTermsHash(invoiceId, chain.terms, registryOf(c.manifest)).toLowerCase() !==
+          chain.termsHash.toLowerCase()
+      )
+        throw conflict("terms_mismatch", "The coordinator terms do not match this deployment.");
+      return c.db.db.transaction(async (tx) => {
+        // The unique on-chain id also makes concurrent recovery requests safe.
+        const [inserted] = await tx
+          .insert(invoices)
+          .values({
+            workspaceId: workspaceId!,
+            publicId: randomToken(192),
+            onchainId: invoiceId,
+            merchant: merchant.toLowerCase(),
+            salt: chain.terms.salt.toLowerCase(),
+            termsHash: chain.termsHash.toLowerCase(),
+            amountRaw: chain.terms.amount.toString(),
+            expiresAt: new Date(Number(chain.terms.expiresAt) * 1000),
+            chainMask: chain.terms.chainMask,
+            recipientBase:
+              chain.terms.chainMask & 1 ? chain.terms.baseRecipient.toLowerCase() : null,
+            recipientUnichain:
+              chain.terms.chainMask & 2 ? chain.terms.unichainRecipient.toLowerCase() : null,
+            metadataHash: chain.terms.metadataHash.toLowerCase(),
+            termsJson: { recoveredFromChain: true },
+            reference: body.reference ?? `Recovered-${invoiceId.slice(2, 14)}`,
+            title: body.title ?? "Recovered invoice",
+            lifecycle: "REGISTERED",
+            phase: chain.phase,
+            version: chain.version,
+            prepareAckMask: chain.prepareAckMask,
+            openAckMask: chain.openAckMask,
+            winnerDepositId: /^0x0+$/.test(chain.winnerDepositId)
+              ? null
+              : chain.winnerDepositId.toLowerCase(),
+          })
+          .onConflictDoNothing({ target: invoices.onchainId })
+          .returning();
+        const row =
+          inserted ??
+          (await tx.select().from(invoices).where(eq(invoices.onchainId, invoiceId)).limit(1))[0];
+        if (!row || row.workspaceId !== workspaceId)
+          throw conflict(
+            "already_imported",
+            "This invoice is already assigned to another workspace.",
+          );
+        if (inserted) {
+          for (const def of PAYMENT_CHAINS) {
+            if (!(chain.terms.chainMask & (1 << def.index))) continue;
+            const mc = def.index === 0 ? c.manifest.base : c.manifest.unichain;
+            await tx.insert(invoiceChains).values({
+              invoiceId: row.id,
+              chainId: BigInt(def.id),
+              escrow: mc.escrow.address.toLowerCase(),
+              token: mc.token.address.toLowerCase(),
+              recipient: (def.index === 0
+                ? chain.terms.baseRecipient
+                : chain.terms.unichainRecipient
+              ).toLowerCase(),
+            });
+          }
+          await tx
+            .insert(projectionDirty)
+            .values({ invoiceOnchainId: invoiceId })
+            .onConflictDoNothing();
+        }
+        return {
+          status: inserted ? 201 : 200,
+          data: { id: row.id, publicId: row.publicId, imported: !!inserted },
+        };
+      });
+    },
+  });
+
+  defineRoute(app, ctx, {
+    method: "POST",
     path: "/workspaces/{wid}/invoices",
     summary: "Create a draft invoice and return the unsigned registration transaction",
     tags: ["Invoices"],

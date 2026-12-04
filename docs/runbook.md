@@ -73,9 +73,36 @@ PASS.
 
 ## 7. Backups and rollback
 
+Create an authenticated encrypted snapshot with `pnpm db:backup --file .private/backups/2026-12-04.enc.json`.
+The command uses `DATABASE_URL` and `DATA_ENCRYPTION_KEY`; keep the encryption key separately. It uses a
+repeatable-read transaction and stores every column as text so integer amounts retain their exact precision.
+The output is created exclusively and cannot overwrite an existing backup.
+
+For a restoration drill, create a new database, point `DATABASE_URL` at it and run `pnpm db:migrate`.
+Then set `RESTORE_DATABASE_URL` to that same new database and run
+`pnpm db:restore --file .private/backups/2026-12-04.enc.json` with the original encryption key.
+Restore refuses a schema mismatch or any populated target table; it never truncates existing data.
+The database test suite verifies a real encrypted backup/restore, wrong-key rejection, exact large amounts,
+and refusal to overwrite populated data. Reconcile the worker against canonical chain events before exposing
+restored records. A metadata snapshot cannot override an on-chain decision.
+
 Back up PostgreSQL nightly and before each migration, and test a restore. The web and API can be rolled back
 independently of the chain: on-chain decisions do not depend on them. The projection is derived from indexed chain
 events by a pure function, so it can be recomputed; the worker's pipeline tests re-project from stored events.
+
+### Recover an invoice while the application is offline
+
+`pnpm invoice:recover --invoice 0x<invoice-id>` reads the coordinator terms and canonical coordinator/escrow
+logs directly from the manifest's three RPC endpoints. It requires neither the API nor a database or signing
+key. The JSON report under `.private/recovery` includes immutable terms, deposits, decisions, applied
+operations, allocation amounts and source transactions. RPC history must reach the deployment block.
+Included logs may reorganize; repeat the read before relying on a pending outcome.
+
+After the app is available, sign in with the merchant wallet and choose **Invoices → Import invoice**.
+The import verifies ownership, the invoice ID and the deployment's terms hash from the coordinator. Concurrent
+requests recover one record; another wallet cannot import it. Canonical indexed events reconstruct totals
+and receipts. An existing invoice is returned without moving it between workspaces. Original private metadata
+and old public links require a database backup; they cannot be derived from a chain commitment.
 
 ## 8. Troubleshooting
 

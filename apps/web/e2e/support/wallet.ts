@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { createWalletClient, defineChain, http, type Hex } from "viem";
-import type { HDAccount } from "viem/accounts";
+import type { LocalAccount } from "viem/accounts";
 import { RPC } from "./chain";
 
 export interface TestWallet {
@@ -18,8 +18,9 @@ export interface TestWallet {
  */
 export async function installWallet(
   page: Page,
-  account: HDAccount,
+  account: LocalAccount,
   startChainId = 84532,
+  rpc: Record<number, string> = RPC,
 ): Promise<TestWallet> {
   let chain = startChainId;
   let reject = false;
@@ -34,9 +35,9 @@ export async function installWallet(
           id,
           name: `anvil-${id}`,
           nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
-          rpcUrls: { default: { http: [RPC[id]!] } },
+          rpcUrls: { default: { http: [rpc[id]!] } },
         }),
-        transport: http(RPC[id]),
+        transport: http(rpc[id]),
       });
       wallets.set(id, w);
     }
@@ -56,7 +57,7 @@ export async function installWallet(
           return String(chain);
         case "wallet_switchEthereumChain": {
           const id = Number.parseInt((params[0] as { chainId: string }).chainId, 16);
-          if (!RPC[id]) throw Object.assign(new Error("Unrecognized chain"), { code: 4902 });
+          if (!rpc[id]) throw Object.assign(new Error("Unrecognized chain"), { code: 4902 });
           chain = id;
           return null;
         }
@@ -85,7 +86,7 @@ export async function installWallet(
           return hash;
         }
         default: {
-          const r = await fetch(RPC[chain]!, {
+          const r = await fetch(rpc[chain]!, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),

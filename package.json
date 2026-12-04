@@ -19,9 +19,10 @@
     "format": "prettier --write \"**/*.{ts,tsx,json,md,yml,yaml}\"",
     "test": "pnpm run contracts:test && pnpm -r --workspace-concurrency=1 run test",
     "test:e2e": "pnpm --filter @tallyback/web run test:e2e",
+    "test:live-web": "pnpm --filter @tallyback/web run test:live",
     "contracts:build": "cd packages/contracts && forge build",
-    "contracts:test": "cd packages/contracts && forge test --no-match-path 'test/integration/*'",
-    "contracts:test:fork": "cd packages/contracts && RUN_FORK_TESTS=1 forge test --match-path 'test/integration/*'",
+    "contracts:test": "tsx scripts/test-contracts.ts",
+    "contracts:test:fork": "tsx scripts/test-contracts.ts --fork",
     "contracts:abi": "tsx scripts/export-abi.ts",
     "contracts:deploy": "tsx scripts/deploy.ts",
     "contracts:verify": "tsx scripts/verify-deployment.ts",
@@ -33,6 +34,9 @@
     "evidence:verify": "tsx scripts/evidence-verify.ts",
     "db:migrate": "pnpm --filter @tallyback/database run migrate",
     "db:generate": "pnpm --filter @tallyback/database run generate",
+    "db:backup": "tsx scripts/database-backup.ts",
+    "db:restore": "tsx scripts/database-backup.ts --restore",
+    "invoice:recover": "tsx scripts/recover-invoice.ts",
     "sdk:generate": "tsx scripts/export-openapi.ts && pnpm --filter @tallyback/sdk run generate"
   },
   "devDependencies": {
