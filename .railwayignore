@@ -1,0 +1,22 @@
+# Never upload secrets, wallets or local state to Railway.
+.env
+.env.*
+!.env.example
+.secrets
+.scratch
+*.tgz
+*.tar.gz
+*.zip
+*-wallets.*
+*.pass
+*.key
+*.keystore
+*.pem
+keystores
+.dev*
+node_modules
+**/node_modules
+**/.next
+packages/contracts/lib
+packages/contracts/out
+packages/contracts/cache

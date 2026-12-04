@@ -56,6 +56,69 @@ jobs:
         working-directory: packages/contracts
         run: slither . --config-file slither.config.json --fail-high
 
+  aderyn:
+    name: Static analysis (Aderyn)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+      - name: Install Aderyn (pinned)
+        run: |
+          curl --proto '=https' --tlsv1.2 -LsSf \
+            https://github.com/cyfrin/aderyn/releases/download/aderyn-v0.6.8/aderyn-installer.sh | sh
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Aderyn report (findings are triaged in docs/security/static-analysis-triage.md)
+        working-directory: packages/contracts
+        run: |
+          aderyn . --src src -o aderyn-report.md
+          echo "High: $(grep -c '^## H-' aderyn-report.md || true)  Low: $(grep -c '^## L-' aderyn-report.md || true)"
+          grep -E '^## (H|L)-' aderyn-report.md || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aderyn-report
+          path: packages/contracts/aderyn-report.md
+
+  mythril:
+    name: Symbolic analysis (Mythril)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install mythril==0.24.8
+      - name: Build
+        working-directory: packages/contracts
+        run: forge build
+      # Runtime bytecode is analysed (the contracts need via-IR, which Mythril's own compile step does not use).
+      - name: Mythril on deployed bytecode (findings are triaged in docs/security/static-analysis-triage.md)
+        working-directory: packages/contracts
+        run: |
+          mkdir -p mythril
+          for c in escrow/InvoiceEscrow reactive/InvoiceCoordinator; do
+            n=$(basename "$c")
+            jq -r .deployedBytecode.object "out/$n.sol/$n.json" | sed 's/^0x//' > "mythril/$n.hex"
+            myth analyze --bin-runtime -f "mythril/$n.hex" --execution-timeout 900 --solver-timeout 20000 \
+              -t 2 -o markdown > "mythril/$n.md" || true
+            echo "== $n"; grep -E '^## ' "mythril/$n.md" || echo "no issues reported"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mythril-report
+          path: packages/contracts/mythril/*.md
+
   node:
     name: Packages (lint, typecheck, test, build)
     runs-on: ubuntu-latest
