@@ -64,8 +64,12 @@ pnpm evidence:verify                          # re-reads every transaction from 
 ```
 
 Each record contains transaction hashes, block numbers and hashes, decoded event fields, balances before and
-after, observer timings and gas. `callback-recovery` needs a dedicated, deliberately underfunded deployment and
-is not part of `--scenario all`. Commit only records whose `evidence:verify` result is PASS.
+after, observer timings and gas. `callback-recovery` is not part of `--scenario all`: run it on its own
+(`pnpm smoke:live --scenario callback-recovery`) with `DEPLOYER_KEYSTORE_PATH` set. It induces one real delivery
+failure by having the owner lower the Release callback gas limit below the proxy overhead, checks that the funds
+stay in escrow, restores the limit (also when the run fails) and has anyone request the same recorded release
+again; the merchant must receive the amount exactly once. Commit only records whose `evidence:verify` result is
+PASS.
 
 ## 7. Backups and rollback
 
@@ -89,5 +93,11 @@ events by a pure function, so it can be recomputed; the worker's pipeline tests 
   (measured December 2026 by simulating failed deliveries with more gas: prepare needed about 389k, close
   about 345k). `CALLBACK_GAS` in `packages/shared/src/chains.ts` and the coordinator defaults include that
   overhead; `test/unit/CallbackGas.t.sol` fails if a default gets too small.
+- **The coordinator runs out of lREACT while idle**: Lasna blocks are about one second, so Cron100 fires about
+  every 100 seconds and each tick is billed (about 0.6 lREACT per hour measured on 2026-12-03). Once reserves
+  are gone and debt appears, the coordinator reacts to nothing. Check with `pnpm contracts:cron`; switch it off
+  between runs with `pnpm contracts:cron off` and on with `pnpm contracts:cron on` (fund first: switching on
+  covers the debt). With cron off, decisions, releases, refunds and acknowledgements still happen at once;
+  automatic retries and the close after expiry or cancellation wait for anyone to call `processDue`.
 - **`getCallbacks(txHash)` on the system contract returns an empty array** for every contract on Lasna,
   including healthy ones, so it does not show whether a callback was delivered.

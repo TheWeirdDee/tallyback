@@ -78,6 +78,26 @@ describe("health evaluation never shows green without evidence", () => {
     expect(evaluateHealth(def, escrow({ headAgeSeconds: 900 }), now).status).toBe("degraded");
   });
 
+  it("notes when cron is off without marking the coordinator degraded", () => {
+    const r = evaluateHealth(
+      { id: 5318007, name: "Lasna" },
+      escrow({
+        escrow: undefined,
+        coordinator: {
+          activeInvoices: 0,
+          intakePaused: false,
+          incidentFlagged: false,
+          cronEnabled: false,
+          lastCronAt: Math.floor(now.getTime() / 1000) - 86_400,
+          subscriptions: "confirmed",
+        },
+      }),
+      now,
+    );
+    expect(r.status).toBe("healthy");
+    expect(r.reasons.join(" ")).toContain("Cron wakeups are off");
+  });
+
   it("treats missing subscriptions as critical and unconfirmed ones as a caveat, not as green proof", () => {
     const coord = (subscriptions: string, extra: Record<string, unknown> = {}) => ({
       ...escrow({

@@ -22,6 +22,7 @@ export function liveRig(args: {
   payerA: Account;
   payerB: Account;
   caller: Account;
+  admin?: Account;
   log(message: string): void;
 }): Rig {
   const { chains } = args;
@@ -38,6 +39,7 @@ export function liveRig(args: {
     payerA: args.payerA,
     payerB: args.payerB,
     caller: args.caller,
+    admin: args.admin,
     minDurationSeconds: args.manifest.lasna.limits.minDurationSeconds,
     pollMs: 2000,
     // Reactive transport and the public RPCs can take minutes; a longer wait is not a failure.

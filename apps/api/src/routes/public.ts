@@ -1096,6 +1096,10 @@ export function evaluateHealth(
     if (co.cronEnabled && lastCron > 0 && now.getTime() / 1000 - lastCron > 1800)
       bump("degraded", "The last cron wakeup is more than 30 minutes old.");
     if (co.cronEnabled && lastCron === 0) reasons.push("No cron wakeup has been processed yet.");
+    if (co.cronEnabled === false)
+      reasons.push(
+        "Cron wakeups are off: automatic retries and closes run when someone calls processDue.",
+      );
   }
   if (d.escrow) {
     const es = d.escrow as Record<string, unknown>;

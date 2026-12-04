@@ -20,6 +20,7 @@ import {
   encodePacked,
   keccak256,
   parseAbi,
+  parseAbiItem,
   toHex,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
@@ -64,6 +65,11 @@ export interface Rig {
   payerB: Account;
   /** Anyone-can-call account for permissionless actions (retry, expire). */
   caller: Account;
+  /**
+   * Live only: the coordinator owner or operator. `callback-recovery` uses it to induce one real delivery
+   * failure (a Release callback gas limit below the proxy overhead) and to restore the limit afterwards.
+   */
+  admin?: Account;
   /**
    * `fresh` (default): every run pays a new, never-used receiving address, so balances start at zero.
    * `merchant`: runs pay the merchant wallet and return what it received to payer A afterwards, so a long
@@ -709,10 +715,9 @@ const reemit: Scenario = async (ctx) => {
 };
 
 const recovery: Scenario = async (ctx) => {
+  if (ctx.rig.kind === "live-testnet") return liveRecovery(ctx);
   if (!ctx.rig.hold || !ctx.rig.advanceTime) {
-    throw new Error(
-      "callback-recovery needs a deliberately underfunded dedicated deployment on the public testnets; it only runs on the isolated harness here. See docs/runbook.",
-    );
+    throw new Error("callback-recovery on the harness needs its delivery hold and clock control.");
   }
   const amount = 2n * USDC;
   await registerOpen(ctx, { amountRaw: amount, durationSeconds: 3600, mask: 3 });
@@ -762,6 +767,166 @@ const recovery: Scenario = async (ctx) => {
   ctx.conditions.sameDecisionDeliveredOnce = true;
   expect(ctx, "merchant", base, ctx.recipients[base]!, amount);
 };
+
+/** Gas limit that is certain to fail a Release through the live callback proxy (~430k needed). */
+const BROKEN_RELEASE_GAS = 200_000n;
+const callbackFailureEvent = parseAbiItem(
+  "event CallbackFailure(address indexed target, bytes payload)",
+);
+
+/**
+ * Live callback recovery on the public testnets. One real delivery failure is induced by lowering the
+ * Release callback gas limit below the proxy's overhead (the cause of the first live failures): the
+ * proxy calls the escrow, the call runs out of gas, the proxy emits CallbackFailure and no tokens move.
+ * The limit is then restored and anyone requests the same recorded release again. The limit is always
+ * restored, even if the run fails.
+ */
+async function liveRecovery(ctx: Ctx): Promise<void> {
+  const { rig } = ctx;
+  const admin = rig.admin;
+  if (!admin)
+    throw new Error(
+      "callback-recovery on the live networks needs the coordinator owner or operator keystore (DEPLOYER_KEYSTORE_PATH).",
+    );
+  const coordinator = coordinatorAddr(rig);
+  const releaseKind = 4;
+  const lasna = rig.clients[LASNA_ID]!.pub;
+  const setGas = (gas: bigint, label: string) =>
+    write(
+      ctx,
+      LASNA_ID,
+      admin,
+      {
+        address: coordinator,
+        abi: invoiceCoordinatorAbi,
+        functionName: "setCallbackGas",
+        args: [releaseKind, gas],
+      },
+      label,
+      "recovery",
+    );
+  const original = (await lasna.readContract({
+    address: coordinator,
+    abi: invoiceCoordinatorAbi,
+    functionName: "callbackGas",
+    args: [BigInt(releaseKind)],
+  })) as bigint;
+  if (original <= BROKEN_RELEASE_GAS)
+    throw new Error(
+      `Release callback gas is ${original}; raise it first (pnpm contracts:callback-gas).`,
+    );
+
+  const amount = 2n * USDC;
+  await registerOpen(ctx, { amountRaw: amount, durationSeconds: 3600, mask: 1 });
+  let restored = false;
+  try {
+    await setGas(
+      BROKEN_RELEASE_GAS,
+      `Operator lowers the Release callback gas limit to ${BROKEN_RELEASE_GAS} to induce one delivery failure`,
+    );
+    const x = await deposit(ctx, base, rig.payerA, amount, "Payer", { markStart: true });
+    const d = await awaitDecision(ctx, x.depositId);
+    ctx.winnerDepositId = x.depositId;
+
+    // Observe the real failure: the proxy delivered the release and the escrow call ran out of gas.
+    const proxy = PAYMENT_CHAINS.find((c) => c.id === base)!.callbackProxy;
+    const failure = await until(
+      rig,
+      "the live proxy to report the failed release delivery",
+      async () => {
+        const logs = await getLogsChunked(
+          rig.clients[base]!.pub,
+          proxy,
+          ctx.startBlocks[base]!,
+          undefined,
+          {
+            event: callbackFailureEvent,
+            args: { target: escrowOf(rig, base) },
+          },
+        );
+        const opHex = d.releaseOpId.slice(2).toLowerCase();
+        return logs.find((l) => l.data.toLowerCase().includes(opHex)) ?? null;
+      },
+    );
+    ctx.marks.requestObserved = performance.now();
+    ctx.actions.push({
+      chainId: base,
+      hash: failure.transactionHash!,
+      label:
+        "Callback proxy delivered the release; the escrow call ran out of gas (CallbackFailure)",
+      role: "recovery",
+    });
+    const held = await usdcBalance(rig, base, ctx.recipients[base]!);
+    if (held !== ctx.watch.before[key(base, ctx.recipients[base]!)]!)
+      throw new Error("funds moved although the release delivery failed");
+    const opBefore = (await lasna.readContract({
+      address: coordinator,
+      abi: invoiceCoordinatorAbi,
+      functionName: "getOperation",
+      args: [d.releaseOpId],
+    })) as { state: number };
+    if (opBefore.state === 3) throw new Error("release acknowledged although its delivery failed");
+    ctx.conditions.fundsHeldInEscrowWhileDeliveryFailed = true;
+    ctx.conditions.inducedFailure = `Release callback gas limit ${BROKEN_RELEASE_GAS}, below the live proxy overhead`;
+
+    await setGas(original, `Operator restores the Release callback gas limit to ${original}`);
+    restored = true;
+
+    // Anyone requests the same recorded release again once it is due. An automatic retry may get there
+    // first; either way the payload is the recorded one and the escrow pays at most once.
+    await until(rig, "the recorded release to be due for a retry", async () => {
+      const op = (await lasna.readContract({
+        address: coordinator,
+        abi: invoiceCoordinatorAbi,
+        functionName: "getOperation",
+        args: [d.releaseOpId],
+      })) as { state: number; nextEligibleAt: bigint };
+      if (op.state === 3) return "acked";
+      const now = (await lasna.getBlock()).timestamp;
+      return now >= op.nextEligibleAt ? "due" : null;
+    }).then(async (state) => {
+      if (state === "acked") {
+        ctx.notes.push("An automatic retry delivered the release before the manual request.");
+        return;
+      }
+      await write(
+        ctx,
+        LASNA_ID,
+        rig.caller,
+        {
+          address: coordinator,
+          abi: invoiceCoordinatorAbi,
+          functionName: "retryOperation",
+          args: [d.releaseOpId],
+        },
+        "Anyone requests the recorded release again",
+        "recovery",
+      );
+      ctx.retries += 1;
+    });
+
+    await awaitApplied(ctx, base, d.releaseOpId);
+    await awaitAck(ctx, d.releaseOpId);
+    const after = await usdcBalance(rig, base, ctx.recipients[base]!);
+    const received = after - ctx.watch.before[key(base, ctx.recipients[base]!)]!;
+    if (received !== amount)
+      throw new Error(
+        `merchant received ${received}, expected exactly ${amount}: a repeated request must never pay twice`,
+      );
+    ctx.conditions.sameDecisionDeliveredOnce = true;
+    expect(ctx, "merchant", base, ctx.recipients[base]!, amount);
+  } finally {
+    if (!restored) {
+      try {
+        await setGas(original, `Operator restores the Release callback gas limit to ${original}`);
+      } catch (e) {
+        rig.log(
+          `WARNING: could not restore the Release callback gas limit (${e instanceof Error ? e.message : String(e)}). Run pnpm contracts:callback-gas --apply.`,
+        );
+      }
+    }
+  }
+}
 
 const SCENARIOS: Record<ScenarioName, Scenario> = {
   "normal-base": single(base),

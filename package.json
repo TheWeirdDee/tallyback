@@ -26,6 +26,7 @@
     "contracts:deploy": "tsx scripts/deploy.ts",
     "contracts:verify": "tsx scripts/verify-deployment.ts",
     "contracts:callback-gas": "tsx scripts/set-callback-gas.ts",
+    "contracts:cron": "tsx scripts/set-cron.ts",
     "smoke:live": "tsx scripts/smoke-live.ts",
     "smoke:local": "tsx scripts/smoke-local.ts",
     "wallet:new": "tsx scripts/new-wallet.ts",

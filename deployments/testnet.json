@@ -28,11 +28,11 @@
       "deployedAt": "2026-12-03T09:42:28.554Z",
       "runtimeCodeHash": "0x3f36899672a39c8bac0ac5864b18c7c30522498e78d436c94daf538777c95f30",
       "verification": {
-        "status": "unverified",
-        "verifier": null,
-        "url": null,
-        "checkedAt": "2026-12-03T09:42:34.508Z",
-        "note": "Runtime code equals this repository's compiler output."
+        "status": "verified",
+        "verifier": "sourcify",
+        "url": "https://repo.sourcify.dev/5318007/0x3855457ec6E422aEFfc0F807D967428FF9Be1065",
+        "checkedAt": "2026-12-04T09:33:38.820Z",
+        "note": "Source verified on Sourcify."
       }
     },
     "registry": {
@@ -72,11 +72,11 @@
       "deployedAt": "2026-12-03T09:42:29.410Z",
       "runtimeCodeHash": "0xfb5ff6fc7b2631ae27bc8903eabae56ab067f84d085b697ee22b7bca36e6db40",
       "verification": {
-        "status": "unverified",
-        "verifier": null,
-        "url": null,
-        "checkedAt": "2026-12-03T09:42:34.851Z",
-        "note": "Runtime code equals this repository's compiler output."
+        "status": "verified",
+        "verifier": "sourcify",
+        "url": "https://repo.sourcify.dev/84532/0x3855457ec6E422aEFfc0F807D967428FF9Be1065",
+        "checkedAt": "2026-12-04T09:33:48.776Z",
+        "note": "Source verified on Sourcify."
       }
     },
     "limits": {
@@ -104,11 +104,11 @@
       "deployedAt": "2026-12-03T09:42:29.460Z",
       "runtimeCodeHash": "0xecbf5e7d49e7dac9a5bdfa43d4b3d6ea3184c3b3996695733082bbb138f5387a",
       "verification": {
-        "status": "unverified",
-        "verifier": null,
-        "url": null,
-        "checkedAt": "2026-12-03T09:42:35.206Z",
-        "note": "Runtime code equals this repository's compiler output."
+        "status": "verified",
+        "verifier": "sourcify",
+        "url": "https://repo.sourcify.dev/1301/0x3855457ec6E422aEFfc0F807D967428FF9Be1065",
+        "checkedAt": "2026-12-04T09:33:57.598Z",
+        "note": "Source verified on Sourcify."
       }
     },
     "limits": {

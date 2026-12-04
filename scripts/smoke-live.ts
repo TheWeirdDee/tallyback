@@ -6,7 +6,8 @@
  * funds and takes minutes per run, so it is never run by setup, tests or CI.
  *
  * Variables (see .env.example): BASE_RPC_URL, UNICHAIN_RPC_URL, LASNA_RPC_URL, DEPLOYMENT_MANIFEST,
- * MERCHANT_KEYSTORE_PATH, PAYER_A_KEYSTORE_PATH, PAYER_B_KEYSTORE_PATH, KEYSTORE_PASSWORD_FILE.
+ * MERCHANT_KEYSTORE_PATH, PAYER_A_KEYSTORE_PATH, PAYER_B_KEYSTORE_PATH, KEYSTORE_PASSWORD_FILE, and for
+ * callback-recovery also DEPLOYER_KEYSTORE_PATH (the coordinator owner induces and clears one failure).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -113,6 +114,10 @@ if (problems.length) {
 const out = resolve(opt("out", "evidence/runs")!);
 mkdirSync(out, { recursive: true });
 
+// callback-recovery induces one real delivery failure through the coordinator owner (see scenarios.ts).
+const admin = wanted.includes("callback-recovery")
+  ? readKeystore(resolve(requireEnv(["DEPLOYER_KEYSTORE_PATH"]).DEPLOYER_KEYSTORE_PATH!), password)
+  : undefined;
 const rig = liveRig({
   manifest,
   chains,
@@ -120,6 +125,7 @@ const rig = liveRig({
   payerA,
   payerB,
   caller: merchant,
+  admin,
   log: (m) => console.log(`  ${m}`),
 });
 // Long campaigns pay the merchant wallet and return the USDC afterwards; --fresh-recipients uses a new address per run.

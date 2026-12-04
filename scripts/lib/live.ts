@@ -3,6 +3,7 @@ import {
   createWalletClient,
   defineChain,
   http,
+  type AbiEvent,
   type Account,
   type Address,
   type Log,
@@ -66,6 +67,7 @@ export async function getLogsChunked(
   address: Address,
   fromBlock: bigint,
   range = BigInt(Number(process.env.INDEXER_LOG_RANGE) || 200),
+  filter: { event?: AbiEvent; args?: Record<string, unknown> } = {},
 ) {
   const latest = await pub.getBlockNumber();
   const out: Log[] = [];
@@ -74,7 +76,14 @@ export async function getLogsChunked(
   while (from <= latest) {
     const to = from + step - 1n > latest ? latest : from + step - 1n;
     try {
-      out.push(...(await pub.getLogs({ address, fromBlock: from, toBlock: to })));
+      out.push(
+        ...((await pub.getLogs({
+          address,
+          fromBlock: from,
+          toBlock: to,
+          ...(filter.event ? { event: filter.event, args: filter.args } : {}),
+        } as never)) as Log[]),
+      );
       from = to + 1n;
     } catch (e) {
       if (step <= 1n) throw e;
