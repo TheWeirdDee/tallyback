@@ -21,7 +21,19 @@ describe("secret encryption", () => {
   });
   it("rejects tampering and wrong keys", () => {
     const a = encryptSecret("x", KEY);
-    expect(() => decryptSecret(a.slice(0, -2) + "AA", KEY)).toThrow();
+    const [v, iv, ct, tag] = a.split(".");
+    // Flip a real bit of each part (replacing trailing base64 characters can leave the bytes unchanged).
+    const flip = (part: string) => {
+      const b = Buffer.from(part, "base64url");
+      b[0] = b[0]! ^ 1;
+      return b.toString("base64url");
+    };
+    expect(() => decryptSecret([v, iv, ct, flip(tag!)].join("."), KEY)).toThrow();
+    expect(() => decryptSecret([v, iv, flip(ct!), tag].join("."), KEY)).toThrow();
+    expect(() => decryptSecret([v, flip(iv!), ct, tag].join("."), KEY)).toThrow();
+    // A truncated tag is refused rather than checked against fewer bits.
+    const short = Buffer.from(tag!, "base64url").subarray(0, 4).toString("base64url");
+    expect(() => decryptSecret([v, iv, ct, short].join("."), KEY)).toThrow();
     expect(() => decryptSecret(a, "cd".repeat(32))).toThrow();
   });
 });

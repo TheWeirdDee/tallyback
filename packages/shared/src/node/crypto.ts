@@ -24,8 +24,13 @@ export function encryptSecret(plain: string, keyHex: string): string {
 export function decryptSecret(token: string, keyHex: string): string {
   const [v, iv, ct, tag] = token.split(".");
   if (v !== "v1" || !iv || !ct || !tag) throw new Error("unsupported ciphertext format");
-  const d = createDecipheriv("aes-256-gcm", keyOf(keyHex), Buffer.from(iv, "base64url"));
-  d.setAuthTag(Buffer.from(tag, "base64url"));
+  const authTag = Buffer.from(tag, "base64url");
+  // Pin the full 16-byte tag: without authTagLength Node accepts truncated GCM tags, which weakens forgery.
+  if (authTag.length !== 16) throw new Error("invalid authentication tag");
+  const d = createDecipheriv("aes-256-gcm", keyOf(keyHex), Buffer.from(iv, "base64url"), {
+    authTagLength: 16,
+  });
+  d.setAuthTag(authTag);
   return Buffer.concat([d.update(Buffer.from(ct, "base64url")), d.final()]).toString("utf8");
 }
 
