@@ -387,7 +387,12 @@ export default async function Home() {
               merchants time.
             </p>
           </div>
-          <div className="mt-10 overflow-x-auto rounded-xl border border-line">
+          <div
+            className="mt-10 overflow-x-auto rounded-xl border border-line"
+            tabIndex={0}
+            role="region"
+            aria-label="Comparison of how each approach handles a duplicate payment"
+          >
             <table className="w-full min-w-[720px] text-left text-[15px]">
               <caption className="sr-only">How each approach handles a duplicate payment</caption>
               <thead className="bg-sunken text-xs uppercase tracking-wider text-ink-3">
