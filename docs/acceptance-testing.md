@@ -122,29 +122,75 @@ Start `pnpm dev` after PostgreSQL is available. Open `http://localhost:3000`. Us
 
 The complete browser suite already covers registration, payment, duplicate races, wallet rejection, records, settings, API keys, webhooks, cancellation, receipts, links and accessibility against the local stack. A successful fixture-based UI run is not a substitute for that suite.
 
+## Real wallet pass on the hosted site (MetaMask or Rabby)
+
+Every automated browser run injects a test wallet into the page. This pass uses a real extension against
+https://tallyback-chi.vercel.app to catch what an injected wallet cannot: the extension picker, network prompts,
+the sign-in message as the extension shows it, rejections and account switches. It takes about 15 minutes and
+spends about 0.15 lREACT and 1 test USDC.
+
+**Set up (once).**
+
+1. Use two browser profiles, one for the merchant and one for the payer, each with MetaMask or Rabby. Create a
+   fresh account in each; do not import the repository's test keys.
+2. Networks. The app asks the extension to add them when it first switches; to add them by hand:
+
+   | Network          | Chain ID | RPC                          | Symbol | Explorer                     |
+   | ---------------- | -------- | ---------------------------- | ------ | ---------------------------- |
+   | Reactive Lasna   | 5318007  | https://lasna-rpc.rnk.dev/   | lREACT | https://lasna.reactscan.net  |
+   | Base Sepolia     | 84532    | https://sepolia.base.org     | ETH    | https://sepolia.basescan.org |
+   | Unichain Sepolia | 1301     | https://sepolia.unichain.org | ETH    | https://sepolia.uniscan.xyz  |
+
+3. Fund the merchant with about 0.2 lREACT on Lasna (registration costs about 0.07; the Lasna RPC wants 0.13
+   available for the send): `pnpm fund:lreact deployer 0.002 --to <merchant address>`, or send Base Sepolia
+   ETH from the merchant account to the faucet `0x2afaFD298b23b62760711756088F75B7409f5967`.
+4. Fund the payer with a little Base Sepolia ETH (0.001 is plenty) and test USDC from
+   https://faucet.circle.com/ (choose Base Sepolia).
+
+**Run.**
+
+| Step                | Merchant or payer action                                                                                    | Pass when                                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Pick the wallet     | Merchant: open `/connect`, choose Browser wallet. With both MetaMask and Rabby installed, pick each in turn | The picker lists the installed extensions by name; the chosen one opens                                             |
+| Sign in             | Sign the sign-in message                                                                                    | The extension shows domain `tallyback-chi.vercel.app` and your address; no transaction is requested; Overview opens |
+| Reject once         | Start a sign-in again and reject it in the extension                                                        | A clear "rejected" message, nothing half-signed, and signing in again works                                         |
+| Register            | Invoices, New invoice, 1 USDC, both networks, Review terms, Switch network, Sign and register               | The extension switches to (or offers to add) Reactive Lasna; the invoice reaches "Invoice ready" in under a minute  |
+| Pay                 | Payer profile: open the link, Browser wallet, choose Base Sepolia, Switch network, Approve 1 USDC           | The approval shows exactly 1 USDC to the escrow `0x3855…1065`, not an unlimited allowance                           |
+| Deposit             | Wait for "Approval confirmed. Now sign the deposit.", then Deposit                                          | "Payment settled." within about 10 seconds; the receipt opens and links to the explorer                             |
+| Merchant view       | Merchant: reload the invoice                                                                                | Paid, and the merchant account holds 1 more USDC on Base Sepolia                                                    |
+| Switch account      | In the merchant extension, switch to another account                                                        | The app notices: it asks to sign in again instead of showing the first account's data                               |
+| Wrong network guard | Payer: switch the extension to Lasna by hand on the checkout                                                | Checkout offers Switch network and never sends a deposit to the wrong chain                                         |
+
+Write the date, extension and version, and any step that failed (with a screenshot) into the table below.
+
+| Date | Extension and version | Result | Notes |
+| ---- | --------------------- | ------ | ----- |
+|      |                       |        |       |
+
 ## Work still outstanding
 
 - Finish the devnet deployment-suite rerun and the full browser suite after execution-environment access is restored. The API and worker database-backed suites now pass.
 - Acceptance gaps from the supplied specification are recorded below; do not treat the specification's definition of done as achieved.
 - Deploy the reviewed changes and repeat a live testnet acceptance pass. This task did not deploy or spend public-network funds.
-- Automatic retry/close wakeups remain disabled on the documented public deployment while cron is off. Normal decisions still run, but unattended retry/expiry-close behavior needs cron enabled or an explicit `processDue` call. This requires an operational decision and test funding.
+- Cron stays off on the public deployment because every tick is billed; a keeper service (runbook, section 3) calls `processDue` only when an expiry, close or retry is due. It drained the backlog of overdue work on 2026-12-04 and needs lREACT top-ups to keep running.
+- The real-wallet pass above has not been recorded yet.
 - The wallet dependency graph emits an existing webpack dynamic-dependency warning in `ox/tempo`; review separately if changing wallet dependencies. It is distinct from application test failures.
 - The product remains testnet-only and unaudited; contract tests do not constitute an audit.
 
 ## Acceptance gaps from the supplied specification
 
-| Area                                                        | Assessment and remaining proof                                                                                                                                                                                                                                             |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Onboarding and invoice composition                          | Real database-backed authentication, tenant isolation and draft/idempotency tests passed. Contract activation and validation tests passed. Final browser coverage remains pending.                                                                                         |
-| Checkout, settlement, duplicate and partial/excess handling | Local contract/scenario checks passed on both chains. Full browser-to-database checkout needs rerunning. Existing live records were inspected as repository artifacts, not independently reverified during this task.                                                      |
-| Automatic expiry                                            | Local timestamp/cron and cancellation race tests passed. Public cron is documented as off, so the unattended public expiry/retry gate remains incomplete. No public contract setting was changed.                                                                          |
-| Recovery and accounting                                     | Local callback recovery, replay, conservation and liability invariants passed. Real database-backed indexer reorg/restart, signed webhook retry and recovered invoice accounting checks passed.                                                                            |
-| Evidence campaign                                           | `evidence/runs` contains 10 passed scenario records. The specification targets 40 live runs with defined cohorts and both race winner directions. The full denominator, cohort coverage, summary statistics and manual baseline have not been demonstrated in this review. |
-| Documents, API and webhooks                                 | API tests passed for actual PDF invoice/receipt content, SDK operations and signed webhook delivery. Final browser/PDF visual checks and a real verified public webhook receiver remain acceptance checks.                                                                 |
-| Health                                                      | Misleading healthy states fixed; subscription, cron and queue diagnostics exposed. Live funding/debt/retry transactions were not sent during this task.                                                                                                                    |
-| Visual craft                                                | Fixed navigation and neutral component styling were browser-tested. The required light default is now implemented; its final accessibility and full browser regression checks remain pending.                                                                              |
-| Backend independence                                        | Local backend-offline scenario passed. Public autonomy and restart reconciliation need fresh live verification rather than relying on existing files.                                                                                                                      |
-| Recovery/export continuity                                  | Owner-only chain import and independent RPC reconstruction implemented; five real integration checks passed. Encrypted backup/restore with metadata and exact amount preservation passed. Final browser import check is added but pending execution.                       |
-| Release and submission                                      | Fresh clone, public mobile/incognito checks, load targets, current security/dependency/secret scans, live measurement re-verification, demo film and submission artifacts were not completed in this review.                                                               |
+| Area                                                        | Assessment and remaining proof                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Onboarding and invoice composition                          | Real database-backed authentication, tenant isolation and draft/idempotency tests passed. Contract activation and validation tests passed. Final browser coverage remains pending.                                                                                 |
+| Checkout, settlement, duplicate and partial/excess handling | Local contract/scenario checks passed on both chains. Full browser-to-database checkout needs rerunning. Existing live records were inspected as repository artifacts, not independently reverified during this task.                                              |
+| Automatic expiry                                            | Local timestamp/cron and cancellation race tests passed. Public cron stays off; the keeper service runs due expiries, closes and retries instead and shows its wallet and balance on the Health page.                                                              |
+| Recovery and accounting                                     | Local callback recovery, replay, conservation and liability invariants passed. Real database-backed indexer reorg/restart, signed webhook retry and recovered invoice accounting checks passed.                                                                    |
+| Evidence campaign                                           | `pnpm campaign:live` tracks the 40-run target by cohort in `evidence/CAMPAIGN.md`, generated from the records. Both race winner directions are recorded. The gate stays incomplete until the remaining runs are funded and run; the manual baseline is still open. |
+| Documents, API and webhooks                                 | API tests passed for actual PDF invoice/receipt content, SDK operations and signed webhook delivery. Final browser/PDF visual checks and a real verified public webhook receiver remain acceptance checks.                                                         |
+| Health                                                      | Misleading healthy states fixed; subscription, cron and queue diagnostics exposed. Live funding/debt/retry transactions were not sent during this task.                                                                                                            |
+| Visual craft                                                | Fixed navigation and neutral component styling were browser-tested. The required light default is now implemented; its final accessibility and full browser regression checks remain pending.                                                                      |
+| Backend independence                                        | Local backend-offline scenario passed. Public autonomy and restart reconciliation need fresh live verification rather than relying on existing files.                                                                                                              |
+| Recovery/export continuity                                  | Owner-only chain import and independent RPC reconstruction implemented; five real integration checks passed. Encrypted backup/restore with metadata and exact amount preservation passed. Final browser import check is added but pending execution.               |
+| Release and submission                                      | Fresh clone, public mobile/incognito checks, load targets, current security/dependency/secret scans, live measurement re-verification, demo film and submission artifacts were not completed in this review.                                                       |
 
 The original specification remains local and is not staged or committed by this work. These are implementation/verification outcomes for operators, not a reproduction of the private product brief.

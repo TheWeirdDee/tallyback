@@ -1105,7 +1105,18 @@ export function evaluateHealth(
     if (co.cronEnabled && lastCron > 0 && now.getTime() / 1000 - lastCron > 1800)
       bump("degraded", "The last cron wakeup is more than 30 minutes old.");
     if (co.cronEnabled && lastCron === 0) reasons.push("No cron wakeup has been processed yet.");
-    if (co.cronEnabled === false)
+    if (co.cronEnabled === false && typeof co.keeperAddress === "string") {
+      reasons.push(
+        "Cron wakeups are off; a keeper wallet calls processDue whenever expiries, closes or retries are due.",
+      );
+      const kb = typeof co.keeperBalanceWei === "string" ? BigInt(co.keeperBalanceWei) : null;
+      if (kb === null) bump("unknown", "The keeper wallet's balance could not be read.");
+      else if (kb < 50_000_000_000_000_000n)
+        bump(
+          "degraded",
+          "The keeper wallet holds less than 0.05 lREACT, so due expiries and retries wait until it is funded.",
+        );
+    } else if (co.cronEnabled === false)
       reasons.push(
         "Cron wakeups are off: automatic retries and closes run when someone calls processDue.",
       );

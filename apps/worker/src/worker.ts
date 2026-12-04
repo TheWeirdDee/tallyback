@@ -27,6 +27,8 @@ export interface WorkerOptions {
   /** Existing DB handle (tests). When omitted a pool is created and closed on stop. */
   db?: DbHandle;
   healthEveryMs?: number;
+  /** Public address of the keeper wallet, sampled for health. */
+  keeperAddress?: Address;
 }
 
 export interface RunningWorker {
@@ -260,7 +262,11 @@ export async function startWorker(opts: WorkerOptions): Promise<RunningWorker> {
         if (Date.now() - lastHealth >= healthEvery) {
           lastHealth = Date.now();
           for (const id of [LASNA_ID, ...PAYMENT_CHAINS.map((c) => c.id)]) {
-            await recordHealth(db, await sampleChain(clients.get(id)!, id, manifest), log);
+            await recordHealth(
+              db,
+              await sampleChain(clients.get(id)!, id, manifest, opts.keeperAddress),
+              log,
+            );
           }
         }
         if (Date.now() - lastPrune >= 3_600_000) {

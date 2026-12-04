@@ -171,10 +171,20 @@ function ChainCard({ c }: { c: HealthChain }) {
             <Row k="Automatic wakeups">
               {c.details?.cronEnabled === true
                 ? "Enabled"
-                : c.details?.cronEnabled === false
-                  ? "Off. Retries and closes require processDue"
-                  : "Unknown"}
+                : c.details?.cronEnabled === false && typeof c.details?.keeperAddress === "string"
+                  ? "Keeper. processDue is called when work is due"
+                  : c.details?.cronEnabled === false
+                    ? "Off. Retries and closes require processDue"
+                    : "Unknown"}
             </Row>
+            {typeof c.details?.keeperAddress === "string" ? (
+              <Row k="Keeper wallet">
+                <span className="mono">{c.details.keeperAddress}</span>
+                {typeof c.details?.keeperBalanceWei === "string"
+                  ? ` · ${(Number(BigInt(c.details.keeperBalanceWei) / 10n ** 12n) / 1e6).toFixed(3)} lREACT`
+                  : ""}
+              </Row>
+            ) : null}
             <Row k="Last confirmed wakeup">
               {typeof c.details?.lastCronAt === "number" && c.details.lastCronAt > 0
                 ? utc(new Date(c.details.lastCronAt * 1000))

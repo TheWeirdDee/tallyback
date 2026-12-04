@@ -35,6 +35,11 @@ export const workerEnv = z.object({
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, "must be 32 bytes as 64 hex characters"),
   LOG_LEVEL: z.string().default("info"),
+  /** Public address of the keeper wallet (see keeper-main.ts). Health shows its balance; no key here. */
+  KEEPER_ADDRESS: z
+    .string()
+    .regex(/^0x[0-9a-fA-F]{40}$/)
+    .optional(),
   /** Development and test only. Refused when NODE_ENV=production. */
   WEBHOOK_ALLOW_PRIVATE_NETWORKS: bool,
   WEBHOOK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30_000).default(10_000),

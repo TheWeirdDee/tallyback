@@ -12,6 +12,14 @@ Everything here is testnet. Commands that spend funds say so.
 
 The payer wallets used by `smoke:live` need at least 12 test USDC and a little ETH on each payment network.
 
+To turn Base Sepolia ETH held by one of the local keystores into lREACT (it checks the faucet's code first and
+waits until the lREACT arrives on Lasna):
+
+```bash
+pnpm fund:lreact deployer 0.1                 # spends 0.1 Base Sepolia ETH, mints 10 lREACT to the deployer
+pnpm fund:lreact deployer 0.02 --to 0xADDRESS # mints 2 lREACT straight to another address (merchant, keeper)
+```
+
 ## 2. Deploy
 
 ```bash
@@ -35,11 +43,31 @@ API and worker need `DATABASE_URL`, the manifest, RPC URLs and the two generated
 (`pnpm db:migrate`). The worker refuses to start if the code at a manifest address does not match the manifest.
 `/healthz` is liveness; `/readyz` fails if the database is unreachable or the indexer is stale.
 
+### Keeper (replaces the billed cron wakeup)
+
+Cron stays off on the public deployment (see Troubleshooting: every tick is billed). The keeper does the same
+job only when there is work: every minute it measures, with a free `eth_call`, how much gas `processDue` would
+use right now (a small probe contract is injected with a state override, never deployed). When that shows an
+invoice to expire or close, or a retry that is due, it sends `processDue(8)`; otherwise it sends nothing.
+`processDue` is permissionless, so the keeper wallet has no privileges and only pays gas (about 0.1 lREACT for
+a call that does work). It stops after 12 transactions an hour, refuses to send below 0.05 lREACT, and stops
+draining if a call does much less work than probed.
+
+| Where          | How                                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Railway        | Service `keeper`: `RAILWAY_DOCKERFILE_PATH=deploy/railway.Dockerfile`, `SERVICE=keeper`, `NODE_ENV=production`, `LASNA_RPC_URL`, `KEEPER_PRIVATE_KEY` (the keeper wallet's key only). |
+| Worker         | `KEEPER_ADDRESS=<keeper address>` (public). Health then shows the keeper and its balance and turns degraded below 0.05 lREACT. The worker and API still hold no key.                  |
+| Local, by hand | `pnpm keeper --once` drains what is due now from `.secrets/keystores/keeper` (`pnpm wallet:new keeper` creates it); without `--once` it keeps polling.                                |
+
+Optional keeper variables: `KEEPER_POLL_MS` (60000), `KEEPER_MAX_TX_PER_HOUR` (12), `KEEPER_MIN_BALANCE_WEI`
+(5e16). Fund the keeper with `pnpm fund:lreact <keystore> 0.01 --to <keeper address>`.
+
 ## 4. Health thresholds
 
 The health page and `/api/v1/public/health` report **unknown** when a sample is missing or older than two
 minutes; they never show green without data. Degraded: fewer than ten estimated operations of runway, intake
-paused, no cron wakeup for 30 minutes, or a block more than five minutes old. Critical: any debt, fewer than
+paused, no cron wakeup for 30 minutes while cron is on, a keeper below 0.05 lREACT while cron is off, or a
+block more than five minutes old. Critical: any debt, fewer than
 three estimated operations, missing subscriptions, an incident flag, or an escrow balance below recorded
 liabilities.
 
@@ -57,6 +85,20 @@ liabilities.
 Never sweep or migrate escrowed tokens: the contracts have no function for it, by design.
 
 ## 6. Evidence and the run campaign (spends test funds)
+
+The specification's gate is 40 live runs in fixed cohorts. `pnpm campaign:live` reads the records already in
+`evidence/runs`, prints what each cohort still needs, checks the funding for it, and writes
+`evidence/CAMPAIGN.md` (denominator, failures, timings, race winners). Add `--run` to execute only the missing
+runs, one at a time through `smoke:live`; `--max <n>` limits a session. It stops cleanly at the first preflight
+refusal, so rerun it after funding and it continues. Races alternate the broadcast order toward the network with
+fewer wins, and each record states the order in `conditions.broadcastOrder`.
+
+```bash
+pnpm campaign:live              # plan and funding check only, sends nothing
+pnpm campaign:live --run        # runs what is missing; spends test funds
+```
+
+Single scenarios:
 
 ```bash
 pnpm smoke:live --scenario all --campaign 1   # one pass of every live scenario, writes evidence/runs/*.json
@@ -125,6 +167,10 @@ and old public links require a database backup; they cannot be derived from a ch
   are gone and debt appears, the coordinator reacts to nothing. Check with `pnpm contracts:cron`; switch it off
   between runs with `pnpm contracts:cron off` and on with `pnpm contracts:cron on` (fund first: switching on
   covers the debt). With cron off, decisions, releases, refunds and acknowledgements still happen at once;
-  automatic retries and the close after expiry or cancellation wait for anyone to call `processDue`.
+  automatic retries and the close after expiry or cancellation run through the keeper (section 3), or anyone
+  calling `processDue`.
+- **`processDue` sent with a gas estimate does nothing**: it loops only while `gasleft()` is above 350k, so
+  `eth_estimateGas` returns a limit at which the loop never runs, and the transaction succeeds without work.
+  Give it the probed gas plus 350k (the keeper does this) or a fixed 1.5M.
 - **`getCallbacks(txHash)` on the system contract returns an empty array** for every contract on Lasna,
   including healthy ones, so it does not show whether a callback was delivered.

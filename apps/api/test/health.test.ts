@@ -105,6 +105,35 @@ describe("health evaluation never shows green without evidence", () => {
     expect(r.reasons.join(" ")).toContain("Cron wakeups are off");
   });
 
+  it("explains the keeper when cron is off, and degrades when the keeper runs low", () => {
+    const lasna = (keeperBalanceWei: string | null) =>
+      evaluateHealth(
+        { id: 5318007, name: "Lasna" },
+        escrow({
+          escrow: undefined,
+          coordinator: {
+            activeInvoices: 0,
+            intakePaused: false,
+            incidentFlagged: false,
+            cronEnabled: false,
+            lastCronAt: 0,
+            subscriptions: "confirmed",
+            keeperAddress: "0xe89169cD09a956407efc71B4E92E425D0Ef04A59",
+            keeperBalanceWei,
+          },
+        }),
+        now,
+      );
+    const funded = lasna("400000000000000000");
+    expect(funded.status).toBe("healthy");
+    expect(funded.reasons.join(" ")).toContain("a keeper wallet calls processDue");
+    expect(funded.reasons.join(" ")).not.toContain("when someone calls processDue");
+    const low = lasna("10000000000000000");
+    expect(low.status).toBe("degraded");
+    expect(low.reasons.join(" ")).toContain("less than 0.05 lREACT");
+    expect(lasna(null).status).toBe("unknown");
+  });
+
   it("treats missing subscriptions as critical and unconfirmed ones as unknown", () => {
     const coord = (subscriptions: string, extra: Record<string, unknown> = {}) => ({
       ...escrow({

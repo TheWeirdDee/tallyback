@@ -30,6 +30,9 @@ export interface ChainHealth {
     expiryQueue: string;
     retryQueue: string;
     subscriptions: "confirmed" | "missing" | "unknown";
+    /** Keeper wallet that calls processDue while cron is off, and its lREACT balance. */
+    keeperAddress?: Address;
+    keeperBalanceWei?: string | null;
   };
   /** Escrow only. */
   escrow?: {
@@ -50,6 +53,7 @@ export async function sampleChain(
   client: PublicClient,
   chainId: number,
   manifest: DeploymentManifest,
+  keeperAddress?: Address,
 ): Promise<ChainHealth> {
   const isLasna = chainId === LASNA_ID;
   const def = PAYMENT_CHAINS.find((c) => c.id === chainId);
@@ -160,6 +164,15 @@ export async function sampleChain(
         expiryQueue: q[0].toString(),
         retryQueue: q[1].toString(),
         subscriptions: await checkSubscriptions(client, manifest, Boolean(cron)),
+        ...(keeperAddress
+          ? {
+              keeperAddress,
+              keeperBalanceWei:
+                (
+                  await client.getBalance({ address: keeperAddress }).catch(() => null)
+                )?.toString() ?? null,
+            }
+          : {}),
       };
     } else if (def) {
       const r = (fn: string) =>

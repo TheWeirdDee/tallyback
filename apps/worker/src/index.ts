@@ -23,6 +23,7 @@ const worker = await startWorker({
     allowInsecure: env.WEBHOOK_ALLOW_PRIVATE_NETWORKS,
   },
   webhookTimeoutMs: env.WEBHOOK_TIMEOUT_MS,
+  keeperAddress: env.KEEPER_ADDRESS as `0x${string}` | undefined,
   log,
 });
 

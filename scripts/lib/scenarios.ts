@@ -76,6 +76,12 @@ export interface Rig {
    * campaign does not consume the payers' test USDC. Balance checks are relative to the start of the run.
    */
   recipientMode?: "fresh" | "merchant";
+  /**
+   * Live races: which deposit is broadcast first. "base" (default) starts both together, Base first;
+   * "unichain" broadcasts the Unichain deposit and sends Base as soon as that hash returns. The order is
+   * written to the record's conditions, so it is disclosed rather than a hidden selector.
+   */
+  raceFirst?: "base" | "unichain";
   /** Shortest invoice duration the deployed coordinator accepts. */
   minDurationSeconds: number;
   /** Harness only: move every chain's clock forward. Live runs wait in real time instead. */
@@ -491,9 +497,9 @@ const competing: Scenario = async (ctx) => {
     ctx.rig.hold.deliver(true);
   }
   ctx.marks.depositSubmitted = performance.now();
-  const send = async (chainId: number, payer: Account) => {
+  const broadcast = async (chainId: number, payer: Account) => {
     const w = ctx.rig.clients[chainId]!.wallet(payer);
-    const hash = await w.writeContract({
+    return w.writeContract({
       account: payer,
       chain: w.chain,
       address: escrowOf(ctx.rig, chainId),
@@ -502,6 +508,8 @@ const competing: Scenario = async (ctx) => {
       args: [ctx.invoiceId, amount, th],
       gas: 1_200_000n,
     });
+  };
+  const landed = async (chainId: number, hash: Hex) => {
     const receipt = await ctx.rig.clients[chainId]!.pub.waitForTransactionReceipt({
       hash,
       timeout: ctx.rig.timeoutMs,
@@ -522,7 +530,19 @@ const competing: Scenario = async (ctx) => {
       .find((e) => e?.eventName === "DepositReceived");
     return (log!.args as { depositId: Hex }).depositId;
   };
-  const [a, b] = await Promise.all([send(base, ctx.rig.payerA), send(uni, ctx.rig.payerB)]);
+  const t0 = performance.now();
+  let ha: Hex, hb: Hex;
+  if (ctx.rig.raceFirst === "unichain") {
+    hb = await broadcast(uni, ctx.rig.payerB);
+    ha = await broadcast(base, ctx.rig.payerA);
+    ctx.conditions.broadcastOrder =
+      "Unichain Sepolia first, Base Sepolia as soon as its hash returned";
+  } else {
+    [ha, hb] = await Promise.all([broadcast(base, ctx.rig.payerA), broadcast(uni, ctx.rig.payerB)]);
+    ctx.conditions.broadcastOrder = "both together, Base Sepolia started first";
+  }
+  ctx.conditions.broadcastSpreadMs = Math.round(performance.now() - t0);
+  const [a, b] = await Promise.all([landed(base, ha), landed(uni, hb)]);
   ctx.marks.originObserved = performance.now();
   ctx.depositIds.push(a, b);
   ctx.conditions.bothDepositsInEscrowBeforeDecision = true;

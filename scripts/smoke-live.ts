@@ -1,5 +1,5 @@
 /**
- * pnpm smoke:live [--scenario <name|all>] [--campaign <rounds>] [--out evidence/runs]
+ * pnpm smoke:live [--scenario <name|all>] [--campaign <rounds>] [--out evidence/runs] [--race-first base|unichain]
  *
  * Runs real scenarios against the deployed contracts on Reactive Lasna, Base Sepolia and Unichain Sepolia
  * with dedicated test wallets, and writes one machine-generated evidence record per run. It spends test
@@ -130,6 +130,8 @@ const rig = liveRig({
 });
 // Long campaigns pay the merchant wallet and return the USDC afterwards; --fresh-recipients uses a new address per run.
 rig.recipientMode = flag("fresh-recipients") ? "fresh" : "merchant";
+// --race-first unichain broadcasts the Unichain deposit first in races; the order is recorded in conditions.
+rig.raceFirst = opt("race-first", "base") === "unichain" ? "unichain" : "base";
 let failed = 0;
 for (let r = 1; r <= rounds; r++) {
   for (const name of wanted) {
