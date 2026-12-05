@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { chainLabel, evidenceRunSchema, formatUsdc, type EvidenceRun } from "@tallyback/shared";
+import {
+  chainLabel,
+  evidenceRunSchema,
+  explorerTxUrl,
+  formatUsdc,
+  type EvidenceRun,
+  type EvidenceStep,
+} from "@tallyback/shared";
 import { PublicShell } from "../../../components/site";
 import { Badge, Banner, Card, HashText, Table, Td } from "../../../components/ui";
-import { serverGet } from "../../../lib/server";
+import { serverGetStatus } from "../../../lib/server";
+import { settledDeposits, uniqueTransactions } from "../../../lib/settlement";
 import { utc } from "../../../lib/format";
 
 export const dynamic = "force-dynamic";
@@ -22,12 +30,27 @@ const ms = (v: number | null) =>
 
 export default async function RunPage({ params }: { params: Promise<{ runId: string }> }) {
   const { runId } = await params;
-  const data = await serverGet<{ run: unknown; record: unknown }>(
+  const res = await serverGetStatus<{ run: unknown; record: unknown }>(
     `/public/proof/${encodeURIComponent(runId)}`,
     0,
   );
-  if (!data) notFound();
-  const parsed = evidenceRunSchema.safeParse(data.record);
+  if ("missing" in res) notFound();
+  if ("unavailable" in res) {
+    return (
+      <PublicShell>
+        <div className="mx-auto max-w-3xl px-4 py-12">
+          <h1 className="text-3xl font-semibold">Run {runId}</h1>
+          <div className="mt-4">
+            <Banner tone="amber" live="off" title="The proof service did not respond.">
+              This is a temporary problem, not a missing run. Reload in a moment. Every record is
+              also in the repository under evidence/runs.
+            </Banner>
+          </div>
+        </div>
+      </PublicShell>
+    );
+  }
+  const parsed = evidenceRunSchema.safeParse(res.data.record);
   if (!parsed.success) {
     return (
       <PublicShell>
@@ -83,13 +106,25 @@ export default async function RunPage({ params }: { params: Promise<{ runId: str
           {partial ? "This trace is partial or failed. Missing steps are not filled in." : null}
         </Banner>
 
+        <Outcome run={r} />
+
         <Card>
           <h2 className="text-lg font-semibold">Conditions</h2>
           <dl className="mt-3 grid gap-x-8 gap-y-3 text-[15px] sm:grid-cols-2">
             {Object.entries(r.conditions).map(([k, v]) => (
               <div key={k}>
                 <dt className="text-sm text-ink-3">{k}</dt>
-                <dd className="break-words">{String(v)}</dd>
+                <dd className="break-words">
+                  {String(v)}
+                  {k === "bothDepositsInEscrowBeforeDecision" && r.kind === "live-testnet" ? (
+                    <span className="block text-sm text-ink-3">
+                      Written by an earlier version of the live script. On public testnets it only
+                      means both deposit receipts were seen before the script polled the decision;
+                      it does not prove which deposit the coordinator saw first. The decision events
+                      above are the record of that.
+                    </span>
+                  ) : null}
+                </dd>
               </div>
             ))}
             <div>
@@ -116,9 +151,14 @@ export default async function RunPage({ params }: { params: Promise<{ runId: str
         </Card>
 
         <section aria-labelledby="trace">
-          <h2 id="trace" className="mb-3 text-xl font-semibold">
+          <h2 id="trace" className="text-xl font-semibold">
             Transaction trace
           </h2>
+          <p className="mb-3 mt-1 text-sm text-ink-3">
+            {r.steps.length} entries from {uniqueTransactions(r.steps)} transactions. A transaction
+            can emit several events, so some hashes repeat. Rows are in block-time order per
+            network; block clocks on different networks are not a reliable order across them.
+          </p>
           <Table
             caption="Transaction trace"
             head={["Step", "Network", "Transaction", "Block", "Block time (UTC)", "Finality"]}
@@ -246,6 +286,76 @@ export default async function RunPage({ params }: { params: Promise<{ runId: str
         ) : null}
       </div>
     </PublicShell>
+  );
+}
+
+/** What the run settled, above the raw trace: amounts, networks and the three decisive transactions. */
+function Outcome({ run }: { run: EvidenceRun }) {
+  const settled = settledDeposits(run);
+  if (!settled.length) return null;
+  const net = (id: number) => chainLabel(id);
+  const parts = settled.flatMap((d) => [
+    ...(d.releaseRaw > 0n
+      ? [
+          `${formatUsdc(d.releaseRaw)} USDC released on ${net(d.release?.chainId ?? d.originChainId)}`,
+        ]
+      : []),
+    ...(d.refundRaw > 0n
+      ? [`${formatUsdc(d.refundRaw)} USDC refunded on ${net(d.refund?.chainId ?? d.originChainId)}`]
+      : []),
+  ]);
+  return (
+    <section aria-labelledby="result" className="rounded-xl border border-line bg-surface p-5">
+      <h2 id="result" className="text-sm font-medium text-ink-3">
+        Result
+      </h2>
+      <p className="mt-1 text-xl font-semibold text-green">{parts.join(" · ")}</p>
+      <ul className="mt-4 space-y-4">
+        {settled.map((d) => (
+          <li key={d.depositId}>
+            <p className="font-medium">
+              {formatUsdc(d.amountRaw)} USDC deposited on {net(d.originChainId)}:{" "}
+              {d.releaseRaw > 0n && d.refundRaw > 0n
+                ? "part paid, part returned"
+                : d.releaseRaw > 0n
+                  ? "paid to the merchant"
+                  : "returned to the payer"}
+            </p>
+            <ul className="mt-1 grid gap-1 text-sm sm:grid-cols-3">
+              <TxLink label="Origin deposit" s={d.deposit} />
+              <TxLink label="Lasna decision" s={d.decision} />
+              {d.release ? <TxLink label="Release callback" s={d.release} /> : null}
+              {d.refund ? <TxLink label="Refund callback" s={d.refund} /> : null}
+              {(d.releaseRaw > 0n && !d.release) || (d.refundRaw > 0n && !d.refund) ? (
+                <li className="text-amber">Callback receipt not in this record</li>
+              ) : null}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-sm text-ink-3">
+        Joined from the events: deposit to decision by depositId, decision to callback by its
+        release or refund operation id.
+      </p>
+    </section>
+  );
+}
+
+function TxLink({ label, s }: { label: string; s: EvidenceStep | null }) {
+  if (!s) return <li className="text-ink-3">{label}: not in this record</li>;
+  return (
+    <li>
+      <span className="text-ink-3">{label}: </span>
+      <a
+        className="mono text-green underline underline-offset-2"
+        href={explorerTxUrl(s.chainId, s.txHash)}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {s.txHash.slice(0, 10)}…{s.txHash.slice(-6)}
+        <span className="sr-only"> on {chainLabel(s.chainId)} (opens in a new tab)</span>
+      </a>
+    </li>
   );
 }
 

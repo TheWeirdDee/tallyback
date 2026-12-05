@@ -530,22 +530,42 @@ const competing: Scenario = async (ctx) => {
       .find((e) => e?.eventName === "DepositReceived");
     return (log!.args as { depositId: Hex }).depositId;
   };
+  // Per-broadcast markers, in ms from the first send: when each send started and when its RPC returned
+  // the hash. These include RPC latency; they say nothing about when either deposit was included.
   const t0 = performance.now();
+  const at = () => Math.round(performance.now() - t0);
+  const timed = async (chainId: number, payer: Account, key: "base" | "unichain") => {
+    ctx.conditions[`${key}BroadcastStartMs`] = at();
+    const h = await broadcast(chainId, payer);
+    ctx.conditions[`${key}HashReturnedMs`] = at();
+    return h;
+  };
   let ha: Hex, hb: Hex;
   if (ctx.rig.raceFirst === "unichain") {
-    hb = await broadcast(uni, ctx.rig.payerB);
-    ha = await broadcast(base, ctx.rig.payerA);
+    hb = await timed(uni, ctx.rig.payerB, "unichain");
+    ha = await timed(base, ctx.rig.payerA, "base");
     ctx.conditions.broadcastOrder =
       "Unichain Sepolia first, Base Sepolia as soon as its hash returned";
   } else {
-    [ha, hb] = await Promise.all([broadcast(base, ctx.rig.payerA), broadcast(uni, ctx.rig.payerB)]);
+    [ha, hb] = await Promise.all([
+      timed(base, ctx.rig.payerA, "base"),
+      timed(uni, ctx.rig.payerB, "unichain"),
+    ]);
     ctx.conditions.broadcastOrder = "both together, Base Sepolia started first";
   }
-  ctx.conditions.broadcastSpreadMs = Math.round(performance.now() - t0);
+  ctx.conditions.broadcastSpreadMs = at();
   const [a, b] = await Promise.all([landed(base, ha), landed(uni, hb)]);
   ctx.marks.originObserved = performance.now();
   ctx.depositIds.push(a, b);
-  ctx.conditions.bothDepositsInEscrowBeforeDecision = true;
+  if (ctx.rig.hold) {
+    // Only the harness can assert this: its observer was held until both deposits existed.
+    ctx.conditions.bothDepositsInEscrowBeforeDecision = true;
+  } else {
+    // On public testnets the script sees receipts and decisions by polling (2 s); that does not
+    // establish which deposit the coordinator saw first. The decision events are the record of that.
+    ctx.conditions.causalOrderAcrossChains =
+      "unknown: separate chains observed by polling; the Lasna decision events record which deposit counted";
+  }
   if (ctx.rig.hold) {
     ctx.rig.hold.observe(false);
     ctx.rig.hold.deliver(false);

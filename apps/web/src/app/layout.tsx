@@ -3,7 +3,11 @@ import type { ReactNode } from "react";
 import { Providers } from "../components/providers";
 import "./globals.css";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+const SITE =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_ENV === "production"
+    ? "https://tallyback-chi.vercel.app"
+    : "http://localhost:3000");
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -19,7 +23,7 @@ export const metadata: Metadata = {
       "Multichain USDC invoicing with automatic duplicate-payment refunds. Testnet only.",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "Tallyback",
     description: "One USDC invoice. Get paid once. Testnet only.",
   },

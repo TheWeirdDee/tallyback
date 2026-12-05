@@ -658,17 +658,36 @@ function PendingTx({
           body: { chainId: saved.chainId, txHash: saved.txHash },
         })
       ).data,
-    refetchInterval: (query) =>
-      query.state.data?.onChain === "NOT_FOUND" || !query.state.data ? 4000 : false,
+    retry: false,
+    // Keep polling while the transaction is not yet found. After an error, wait as long as the server
+    // asks (Retry-After) so a rate-limited page backs off instead of spending its budget.
+    refetchInterval: (query) => {
+      const err = query.state.error;
+      if (err) {
+        const after = err instanceof ApiError ? (err.body.retryAfterSeconds ?? 0) : 0;
+        return Math.max(4000, after * 1000);
+      }
+      return query.state.data?.onChain === "NOT_FOUND" || !query.state.data ? 4000 : false;
+    },
   });
   const r = q.data;
+  const unavailable = q.isError && !(r && r.onChain !== "NOT_FOUND");
   useEffect(() => {
     if (r?.onChain === "FOUND" && r.depositId) onFound(r.depositId);
   }, [r, onFound]);
   return (
     <Card>
       <h2 className="text-lg font-semibold">Your transaction</h2>
-      {!r ? (
+      {unavailable ? (
+        <Banner
+          tone="amber"
+          live="polite"
+          title="Status is temporarily unavailable. We will check again shortly."
+        >
+          This does not mean the deposit failed. Do not send a second deposit; check your wallet or
+          the explorer link below.
+        </Banner>
+      ) : !r ? (
         <p className="mt-2">Deposit submitted. Waiting for the network to include it.</p>
       ) : r.onChain === "NOT_FOUND" ? (
         <p className="mt-2">

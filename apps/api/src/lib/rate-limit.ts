@@ -58,6 +58,8 @@ export function createRateLimiter(redisUrl: string | undefined): RateLimiter {
 export const LIMITS = {
   publicRead: { limit: 120, window: 60 },
   publicPrepare: { limit: 20, window: 60 },
+  /** Read-only receipt reconciliation from a pending checkout; separate so polling never starves prepare. */
+  publicReconcile: { limit: 60, window: 60 },
   authNonce: { limit: 10, window: 60 },
   privateKey: { limit: 120, window: 60 },
   workspaceMutation: { limit: 30, window: 60 },

@@ -5,7 +5,8 @@
 A client can pay a Tallyback invoice on **Base Sepolia or Unichain Sepolia**. If they pay twice, on one network
 or on both, a Reactive contract on **Reactive Lasna** settles exactly one payment to the merchant and returns
 every duplicate or excess deposit to the wallet that sent it, on the network it came from. No bridge, and no
-server in the money path.
+server decides who gets paid or moves funds. A small keeper wallet only triggers deferred work (expiry, closes,
+retries) by calling the coordinator's permissionless `processDue`; see [Known limitations](#known-limitations).
 
 |                        |                                                                                                                                  |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,7 +25,8 @@ Someone has to notice, work out who sent the extra one and send it back on the r
 
 A contract on Base cannot see Unichain, and the reverse, so today a person or a trusted server has to watch both
 networks and decide who gets paid. Tallyback moves that decision into a Reactive contract. With Omni's
-roughly one-second blocks the decision lands within seconds of the first deposit, fast enough for a checkout,
+roughly one-second blocks the decision lands within seconds of the first qualifying deposit the coordinator
+sees, fast enough for a checkout,
 and the race between two deposits on two networks is settled by the chain, not by whoever operates a server.
 
 ## The full loop on-chain
@@ -35,19 +37,29 @@ deposit on each network, one release, one refund.
 
 | #   | What happened                                                        | Network          | Transaction                                                                                                             |
 | --- | -------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Origin:** the first deposit arrives in the escrow                  | Base Sepolia     | [`0x9e2d3dc4…8448`](https://sepolia.basescan.org/tx/0x9e2d3dc444f1530b76adf6f7cb59de5b9a90c9565a20d05300e372f8acad8448) |
+| 1   | **Origin:** the deposit the coordinator sees first arrives           | Base Sepolia     | [`0x9e2d3dc4…8448`](https://sepolia.basescan.org/tx/0x9e2d3dc444f1530b76adf6f7cb59de5b9a90c9565a20d05300e372f8acad8448) |
 | 2   | **Reactive:** the coordinator commits that deposit as the payment    | Reactive Lasna   | [`0xe845aa3b…f4b6`](https://lasna.reactscan.net/tx/0xe845aa3b9f6c7df770403140306905cefcfb488e6521aa08c06d2ca8e198f4b6)  |
 | 3   | **Callback:** the escrow releases the invoice amount to the merchant | Base Sepolia     | [`0xe1496a79…abfb`](https://sepolia.basescan.org/tx/0xe1496a792b7852577c855a1d0c516adcab7bf6ee05304940cddee4352f8dabfb) |
 | 4   | **Origin:** a second deposit for the same invoice arrives            | Unichain Sepolia | [`0x432801e3…a16f`](https://sepolia.uniscan.xyz/tx/0x432801e3c7024b9858c000e3f4f3f0e0bfbe12ef0373cfaf5b027182b469a16f)  |
 | 5   | **Reactive:** the coordinator marks it for return                    | Reactive Lasna   | [`0x8320b69a…e042`](https://lasna.reactscan.net/tx/0x8320b69ab8cb41ab8dcce3fd13c1273f4e4f3a3081333b75cff725d6dc26e042)  |
 | 6   | **Callback:** the escrow refunds it in full to its payer             | Unichain Sepolia | [`0x44535e23…003a`](https://sepolia.uniscan.xyz/tx/0x44535e239781d6bf02e1c8250522332e256bc264ff3aafb556c699c5fb2a003a)  |
 
-The full trace has 35 transactions, including registration, both escrows opening and every acknowledgement.
+The full trace has 35 event entries from 21 transactions, including registration, both escrows opening and every
+acknowledgement. In this run Base won; the newest featured race on the site was won by Unichain. The winner is
+whichever qualifying deposit the coordinator sees first, and each record's decision events say which it was.
 
 ### Measured on the public testnets
 
 Times come from one monotonic clock in the run script, which polls chain state every 2 seconds, so each value is
-accurate to about one poll interval plus RPC latency.
+accurate to about one poll interval plus RPC latency. Cross-chain order is not inferred from block clocks.
+
+**Campaign** ([`evidence/CAMPAIGN.md`](evidence/CAMPAIGN.md), every attempt listed, failed ones included): 37 of
+the 40 planned runs pass. **Ten races: deposit sent to settlement receipt median 4.4 s, p90 5.9 s, worst 12.6 s;
+Base won 5, Unichain won 5.** The broadcast order is recorded per run. The three runs left are expiry and cancel,
+which wait on Lasna funding for the keeper; two earlier expiry attempts reached `Expired` on Lasna but timed out
+waiting for the escrow close while the keeper was unfunded.
+
+Single recorded runs:
 
 | Scenario                                    | Deposit submitted → merchant release confirmed | Deposit confirmed → Reactive decision seen | Retries |
 | ------------------------------------------- | ---------------------------------------------: | -----------------------------------------: | ------: |
@@ -238,8 +250,13 @@ the same event id.
 - Lasna produces a block about every second, so the Cron100 wakeup fires about every 100 seconds and every tick
   is billed (about 0.6 lREACT per hour when idle). Cron is switched off on the public deployment between runs
   (`pnpm contracts:cron off`). Deposits, decisions, releases and refunds do not need it; automatic retries and
-  the close after expiry or cancellation then run when anyone calls `processDue`. A future deployment should
-  use Cron1000.
+  the close after expiry or cancellation then run when anyone calls `processDue`. On the hosted deployment a
+  keeper service (Railway, `apps/worker/src/keeper-main.ts`) does that: it probes for due work for free and only
+  sends a transaction when some is due. `processDue` is permissionless and only executes work the coordinator
+  already scheduled, so the keeper holds no privileges. Once a delivery's automatic attempts are spent, `retryOperation` is limited to
+  the merchant, the depositor or the operator, with cooldowns. If the keeper
+  runs out of lREACT, closes and retries wait until it is funded; the Health page shows its balance. A future
+  deployment should use Cron1000.
 - USDC sent straight to an escrow, instead of through the Pay button, is not attributed to any invoice and may
   be unrecoverable.
 - Sign-in supports externally owned accounts only, not smart-contract wallets (ERC-1271).

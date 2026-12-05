@@ -4,11 +4,19 @@ import { PublicShell } from "../components/site";
 import { SOURCE_URL } from "../lib/links";
 import { LinkButton } from "../components/ui";
 import { Faq, type FaqItem } from "../components/faq";
-import { explorerTxUrl } from "@tallyback/shared";
+import {
+  evidenceRunSchema,
+  explorerTxUrl,
+  formatUsdc,
+  type EvidenceRun,
+  type EvidenceStep,
+} from "@tallyback/shared";
+import { raceOutcome, uniqueTransactions } from "../lib/settlement";
 import { serverGet, type ProofRun } from "../lib/server";
 import { utc } from "../lib/format";
 
 export const revalidate = 30;
+export const metadata = { alternates: { canonical: "/" } };
 
 const SCENARIO_LABEL: Record<string, string> = {
   "competing-deposits": "Two competing deposits, one on each network",
@@ -31,58 +39,71 @@ const NET: Record<number, { name: string; dot: string }> = {
 
 type Outcome = "Deposited" | "Decided" | "Released" | "Refunded";
 
-/** The six steps of the recorded race, picked from the run's transaction list in story order. */
-function raceSteps(run: ProofRun) {
-  const L = run.links;
-  const find = (re: RegExp, from = 0) => {
-    for (let i = from; i < L.length; i++) if (re.test(L[i]!.label)) return i;
-    return -1;
-  };
-  const accept = find(/decision.*accept/i);
-  const spec: { re: RegExp; from: number; title: string; outcome: Outcome }[] = [
+/**
+ * The six steps of a recorded race, built from its decoded events: each deposit is joined to its Lasna
+ * decision by depositId, and the decision's release or refund operation to the escrow callback that
+ * applied it. Networks and amounts come from the events, so the story is right whichever network won.
+ */
+function raceSteps(record: EvidenceRun) {
+  const o = raceOutcome(record);
+  if (!o) return [];
+  const { winner: w, loser: l } = o;
+  const net = (id: number) => NET[id]?.name ?? `chain ${id}`;
+  const amt = (raw: bigint) => `${formatUsdc(raw)} USDC`;
+  const link = (s: EvidenceStep) => ({ chainId: s.chainId, txHash: s.txHash });
+  return [
     {
-      re: /Deposit received in escrow on Base/i,
-      from: 0,
-      title: "First deposit arrives in the Base escrow",
-      outcome: "Deposited",
+      title: `Deposit of ${amt(w.amountRaw)} into the ${net(w.originChainId)} escrow`,
+      outcome: "Deposited" as Outcome,
+      link: link(w.deposit!),
     },
     {
-      re: /Deposit received in escrow on Unichain/i,
-      from: 0,
-      title: "A second deposit for the same invoice arrives on Unichain",
-      outcome: "Deposited",
+      title: `A second deposit of ${amt(l.amountRaw)} for the same invoice on ${net(l.originChainId)}`,
+      outcome: "Deposited" as Outcome,
+      link: link(l.deposit!),
     },
     {
-      re: /decision.*accept/i,
-      from: 0,
-      title: "Reactive Lasna commits the Base deposit as the payment",
-      outcome: "Decided",
+      title: `Reactive Lasna commits the ${net(w.originChainId)} deposit as the payment`,
+      outcome: "Decided" as Outcome,
+      link: link(w.decision),
     },
     {
-      re: /decision.*refund/i,
-      from: 0,
-      title: "Reactive Lasna marks the Unichain deposit for return",
-      outcome: "Decided",
+      title: `Reactive Lasna marks the ${net(l.originChainId)} deposit for return`,
+      outcome: "Decided" as Outcome,
+      link: link(l.decision),
     },
     {
-      re: /Operation applied on Base Sepolia/i,
-      from: Math.max(accept, 0),
-      title: "The Base escrow releases the invoice amount to the merchant",
-      outcome: "Released",
+      title: `The ${net(w.release!.chainId)} escrow releases ${amt(w.releaseRaw)} to the merchant`,
+      outcome: "Released" as Outcome,
+      link: link(w.release!),
     },
     {
-      re: /Operation applied on Unichain Sepolia/i,
-      from: Math.max(accept, 0),
-      title: "The Unichain escrow returns the duplicate to its payer",
-      outcome: "Refunded",
+      title: `The ${net(l.refund!.chainId)} escrow returns ${amt(l.refundRaw)} to its payer`,
+      outcome: "Refunded" as Outcome,
+      link: link(l.refund!),
     },
   ];
-  return spec
-    .map((s) => {
-      const i = find(s.re, s.from);
-      return i < 0 ? null : { ...s, link: L[i]! };
-    })
-    .filter((s): s is NonNullable<typeof s> => s !== null);
+}
+
+/** One line a judge can check against the explorer links: what was paid where, what went back where. */
+function raceHeadline(record: EvidenceRun) {
+  const o = raceOutcome(record)!;
+  const net = (id: number) => NET[id]?.name ?? `chain ${id}`;
+  return `${formatUsdc(o.winner.releaseRaw)} USDC paid to the merchant on ${net(o.winner.release!.chainId)} · ${formatUsdc(o.loser.refundRaw)} USDC refunded on ${net(o.loser.refund!.chainId)}`;
+}
+
+/** The newest passed race whose record joins up into a complete payout and refund. */
+async function featuredRace(live: ProofRun[]) {
+  for (const run of live.filter((r) => r.scenario === "competing-deposits").slice(0, 3)) {
+    const data = await serverGet<{ record: unknown }>(
+      `/public/proof/${encodeURIComponent(run.runId)}`,
+    );
+    const parsed = evidenceRunSchema.safeParse(data?.record);
+    if (!parsed.success) continue;
+    const steps = raceSteps(parsed.data);
+    if (steps.length) return { run, record: parsed.data, steps };
+  }
+  return null;
 }
 
 export default async function Home() {
@@ -90,8 +111,9 @@ export default async function Home() {
   const live = (runs ?? []).filter(
     (r) => (r.conditions.kind as string) === "live-testnet" && r.status === "passed",
   );
-  const race = live.find((r) => r.scenario === "competing-deposits") ?? null;
-  const steps = race ? raceSteps(race) : [];
+  const featured = await featuredRace(live);
+  const race = featured?.run ?? null;
+  const steps = featured?.steps ?? [];
   const scenarios = [...new Map(live.map((r) => [r.scenario, r])).values()];
 
   return (
@@ -137,7 +159,7 @@ export default async function Home() {
                 variant="secondary"
                 className="bg-transparent"
               >
-                View a verified run
+                View a recorded run
               </LinkButton>
             </div>
             <p className="mt-5 text-sm text-ink-3">
@@ -245,12 +267,15 @@ export default async function Home() {
             {[
               [
                 "Deposited",
-                "The client's USDC is in the escrow on their network. Nobody has it yet.",
+                "The client's USDC is held in escrow on their network until Reactive decides.",
               ],
-              ["Decided", "Reactive Lasna has committed one payment. The decision cannot change."],
               [
-                "Delivered",
-                "Reactive has asked each escrow to release or refund. A failed delivery can be retried.",
+                "Decided",
+                "Reactive Lasna has committed the first qualifying deposit it saw. The decision cannot change.",
+              ],
+              [
+                "Callback requested",
+                "Reactive has asked each escrow to release or refund. A failed delivery is retried.",
               ],
               ["Paid", "The release confirmed on-chain. Only then does the invoice show Paid."],
             ].map(([k, v], i) => (
@@ -284,7 +309,7 @@ export default async function Home() {
               </p>
             </div>
             <LinkButton href="/proof" variant="secondary" className="bg-transparent">
-              All verified runs
+              All recorded runs
             </LinkButton>
           </div>
 
@@ -293,18 +318,24 @@ export default async function Home() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
                 <div>
                   <p className="font-semibold">The two-chain race</p>
+                  {featured ? (
+                    <p className="mt-0.5 text-[15px] font-medium text-green">
+                      {raceHeadline(featured.record)}
+                    </p>
+                  ) : null}
                   <p className="text-sm text-ink-3">
                     {race
                       ? `Recorded ${utc(race.startedAt)} on the deployed contracts`
-                      : "No verified race recorded yet"}
+                      : "No race recorded yet"}
                   </p>
                 </div>
-                {race && (
+                {race && featured && (
                   <Link
                     href={`/proof/${race.runId}`}
                     className="text-sm font-medium text-green underline underline-offset-4"
                   >
-                    Full trace ({race.links.length} transactions)
+                    Full trace ({uniqueTransactions(featured!.record.steps)} transactions,{" "}
+                    {featured!.record.steps.length} events)
                   </Link>
                 )}
               </div>
@@ -339,17 +370,18 @@ export default async function Home() {
                 </ol>
               ) : (
                 <p className="px-5 py-6 text-ink-2">
-                  Transaction evidence appears here as soon as a verified run is recorded.
+                  Transaction evidence appears here as soon as a passing run is recorded.
                 </p>
               )}
             </div>
 
             <div className="rounded-xl border border-line bg-surface p-5">
               <p className="font-semibold">
-                {scenarios.length} scenarios verified on public testnets
+                {scenarios.length} scenarios recorded on public testnets
               </p>
               <p className="mt-1 text-sm text-ink-3">
-                Each record was re-read from the chains after the run.
+                Each record lists its receipts and decoded events. Re-check them with pnpm
+                evidence:verify.
               </p>
               <ul className="mt-4 space-y-1">
                 {scenarios.map((r) => (
@@ -420,7 +452,7 @@ export default async function Home() {
                     "The escrow, automatically, on the payer's network",
                   ],
                   [
-                    "A wallet address per network",
+                    "Separate manual instructions per network",
                     "Yes, from separate addresses",
                     "Both payments land in your wallet",
                     "You, by hand",

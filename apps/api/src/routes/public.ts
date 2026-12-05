@@ -345,8 +345,11 @@ const healthChain = z.object({
 });
 
 export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): void {
-  const limit = (c: AppContext, req: { ip: string }, kind: "publicRead" | "publicPrepare") =>
-    c.limiter.hit(`${kind}:${req.ip}`, LIMITS[kind].limit, LIMITS[kind].window);
+  const limit = (
+    c: AppContext,
+    req: { ip: string },
+    kind: "publicRead" | "publicPrepare" | "publicReconcile",
+  ) => c.limiter.hit(`${kind}:${req.ip}`, LIMITS[kind].limit, LIMITS[kind].window);
 
   defineRoute(app, ctx, {
     method: "GET",
@@ -516,7 +519,7 @@ export function registerPublicRoutes(app: FastifyInstance, ctx: AppContext): voi
       depositId: hash32.nullable(),
     }),
     handler: async ({ app: c, req, params, body }) => {
-      await limit(c, req, "publicPrepare");
+      await limit(c, req, "publicReconcile");
       const row = await loadByPublicId(c, params.publicId);
       if (!PAYMENT_CHAINS.some((p) => p.id === body.chainId))
         throw badRequest("Unsupported network", { chainId: "Unsupported network." });

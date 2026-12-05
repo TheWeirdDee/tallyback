@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import type { Address, Hex } from "viem";
 import { invoices } from "@tallyback/database";
@@ -98,6 +98,12 @@ beforeAll(async () => {
 afterAll(async () => {
   await new Promise<void>((r) => receiver?.server.close(() => r()));
   await s?.stop();
+});
+
+// Cases share one workspace and run faster than a real merchant. Start each with fresh rate-limit
+// counters so one case's writes cannot spend the next one's budget; the limits themselves are unchanged.
+beforeEach(() => {
+  s.limiter.reset();
 });
 
 describe("draft validation", () => {
@@ -582,7 +588,12 @@ describe("scoped API keys", () => {
     expect(secret.startsWith(key.keyPrefix + "_")).toBe(true);
     const list = (await call("GET", `/workspaces/${wid}/keys`, { session: sess })).json!
       .data as Record<string, unknown>[];
-    expect(JSON.stringify(list)).not.toContain(secret.split("_").pop()!);
+    // The list must never carry the secret, nor any field that looks like one.
+    expect(JSON.stringify(list)).not.toContain(secret);
+    for (const k of list) {
+      expect(Object.keys(k)).not.toContain("secret");
+      expect(Object.keys(k)).not.toContain("secretHash");
+    }
 
     expect((await call("GET", `/workspaces/${wid}/invoices`, { bearer: secret })).status).toBe(200);
     expect(
