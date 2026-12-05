@@ -167,11 +167,20 @@ Write the date, extension and version, and any step that failed (with a screensh
 | ---- | --------------------- | ------ | ----- |
 |      |                       |        |       |
 
+## Update, 5 December 2026
+
+- **Live campaign complete: 40 of 40 planned runs pass** (`evidence/CAMPAIGN.md`). Failed and preflight-failed attempts remain listed; the counted records re-read from chain with `pnpm evidence:verify`.
+- **Hosted end-to-end run recorded on the public deployment** with two injected test wallets paying one 1 USDC invoice from Base Sepolia and Unichain Sepolia: one deposit was accepted, the other refunded, and the merchant showed Paid only after the release confirmed. It is a scripted browser run, not a real-extension pass.
+- **`/guide`** is a how-to-use page with live readiness, a no-wallet proof path and a funded-wallet path.
+- **Keeper:** the transactions-per-hour cap was raised to 40 and the keeper wallet topped up; it needs lREACT to keep running. Each merchant may register 10 invoices per UTC day (`RegistrationRateLimited`).
+- **Wallet fix (MetaMask 4100):** when the wallet answers 4100 (site not authorised), the app re-requests site access, skips a redundant network switch and shows the wallet's real message instead of "could not switch networks". The real-extension pass is still the user's to record in the table below.
+- **Demo video** (about 2.5 minutes, narrated, built from the hosted-app capture) is described in `docs/demo-video.md`. Waiting time is sped up and marked on screen.
+
 ## Work still outstanding
 
 - Finish the devnet deployment-suite rerun and the full browser suite after execution-environment access is restored. The API and worker database-backed suites now pass.
 - Acceptance gaps from the supplied specification are recorded below; do not treat the specification's definition of done as achieved.
-- Deploy the reviewed changes and repeat a live testnet acceptance pass. This task did not deploy or spend public-network funds.
+- Repeat the live pass after any further change; the 5 December update above covers the current deployment.
 - Cron stays off on the public deployment because every tick is billed; a keeper service (runbook, section 3) calls `processDue` only when an expiry, close or retry is due. It drained the backlog of overdue work on 2026-12-04 and needs lREACT top-ups to keep running.
 - The real-wallet pass above has not been recorded yet.
 - The wallet dependency graph emits an existing webpack dynamic-dependency warning in `ox/tempo`; review separately if changing wallet dependencies. It is distinct from application test failures.

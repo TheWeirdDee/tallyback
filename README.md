@@ -53,11 +53,11 @@ whichever qualifying deposit the coordinator sees first, and each record's decis
 Times come from one monotonic clock in the run script, which polls chain state every 2 seconds, so each value is
 accurate to about one poll interval plus RPC latency. Cross-chain order is not inferred from block clocks.
 
-**Campaign** ([`evidence/CAMPAIGN.md`](evidence/CAMPAIGN.md), every attempt listed, failed ones included): 37 of
-the 40 planned runs pass. **Ten races: deposit sent to settlement receipt median 4.4 s, p90 5.9 s, worst 12.6 s;
-Base won 5, Unichain won 5.** The broadcast order is recorded per run. The three runs left are expiry and cancel,
-which wait on Lasna funding for the keeper; two earlier expiry attempts reached `Expired` on Lasna but timed out
-waiting for the escrow close while the keeper was unfunded.
+**Campaign** ([`evidence/CAMPAIGN.md`](evidence/CAMPAIGN.md), every attempt listed, failed ones included): all 40 of
+the 40 planned runs pass and every counted record re-reads from chain with `pnpm evidence:verify`. **Ten races:
+deposit sent to settlement receipt median 4.4 s, p90 5.9 s, worst 12.6 s; Base won 5, Unichain won 5.** The broadcast
+order is recorded per run. The expiry and cancel cohorts needed the keeper (cron stays off on the public deployment);
+earlier attempts that failed a preflight or timed out while it was unfunded stay listed as failures.
 
 Single recorded runs:
 

@@ -61,6 +61,7 @@ draining if a call does much less work than probed.
 
 Optional keeper variables: `KEEPER_POLL_MS` (60000), `KEEPER_MAX_TX_PER_HOUR` (12), `KEEPER_MIN_BALANCE_WEI`
 (1e17). Fund the keeper with `pnpm fund:lreact <keystore> 0.01 --to <keeper address>`.
+The public deployment runs with `KEEPER_MAX_TX_PER_HOUR=40`; at the default of 12 a busy campaign stalls expiry runs until the cap resets, and below 0.1 lREACT the keeper stops sending. Separately, each merchant can register at most 10 invoices per UTC day (`RegistrationRateLimited`), so long campaigns rotate merchant wallets.
 
 ## 4. Health thresholds
 
