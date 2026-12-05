@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PublicShell } from "../../components/site";
-import { Banner } from "../../components/ui";
+import { Banner, LinkButton } from "../../components/ui";
 import { serverGetStatus } from "../../lib/server";
 
 export const metadata: Metadata = {
@@ -32,7 +32,7 @@ async function Readiness() {
   if (!("data" in res)) {
     return (
       <Banner tone="amber" live="off" title="Live status could not be read right now.">
-        Path 1 below still works: the proof pages are recorded transactions.
+        Path 1 above still works: the proof pages are recorded transactions.
       </Banner>
     );
   }
@@ -45,10 +45,10 @@ async function Readiness() {
       <Banner
         tone="amber"
         live="off"
-        title="Fresh payments are paused while Reactive Lasna is topped up."
+        title="Path 2 is paused while Reactive Lasna is topped up. Path 1 above is unaffected."
       >
         {funding ?? `The coordinator can pay for about ${ops} more operations.`} One invoice with a
-        duplicate payment uses about 8. Path 1 works now; for Path 2, check back shortly.{" "}
+        duplicate payment uses about 8. Check back shortly.{" "}
         <Link className="font-medium underline" href="/proof#health">
           Live status
         </Link>
@@ -122,7 +122,6 @@ export default function GuidePage() {
               (about 15 minutes, two wallets with test funds).
             </li>
           </ul>
-          <Readiness />
         </header>
 
         <section aria-labelledby="check" className="space-y-5">
@@ -130,11 +129,12 @@ export default function GuidePage() {
           <ol className="space-y-6">
             <Step n={1} title="Open the proof list">
               <p>
-                Go to{" "}
-                <Link className="text-green underline" href="/proof#runs">
-                  On-chain proof
-                </Link>
-                . Every row is a run recorded on the public testnets.
+                Every row is a run recorded on the public testnets. Nothing here needs a wallet.
+              </p>
+              <p>
+                <LinkButton href="/proof?scenario=competing-deposits#runs">
+                  Open the recorded races
+                </LinkButton>
               </p>
             </Step>
             <Step n={2} title="Open a race: “Two deposits on two networks, one winner”">
@@ -169,6 +169,7 @@ export default function GuidePage() {
 
         <section aria-labelledby="try" className="space-y-6">
           <H2 id="try">Path 2: make a real payment yourself</H2>
+          <Readiness />
           <p className="text-ink-2">
             You play two people: the <strong>merchant</strong> who sends the invoice and the{" "}
             <strong>client</strong> who pays it. Use two browser profiles, each with MetaMask or
