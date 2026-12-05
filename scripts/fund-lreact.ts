@@ -1,8 +1,10 @@
 /**
- * pnpm fund:lreact <from-keystore-name> <eth-amount> [--to 0x...]
+ * pnpm fund:lreact <from> <eth-amount> [--to 0x...] [--chain base|sepolia]
  *
- * Turns Base Sepolia ETH into Lasna lREACT through Reactive's faucet contract on Base Sepolia
- * (`request(address)`, 1 ETH gives 100 lREACT per the Reactive docs). The lREACT is minted on Lasna to the
+ * Turns Base Sepolia ETH (default) or Ethereum Sepolia ETH (--chain sepolia) into Lasna lREACT through
+ * Reactive's faucet contract on that chain (`request(address)`, 1 ETH gives 100 lREACT per the Reactive docs).
+ * <from> is a keystore name in .secrets/keystores, or env:VAR to read a raw test key from an environment
+ * variable (never from the command line, never written to disk). The lREACT is minted on Lasna to the
  * sending wallet, or to --to. Before sending it checks that the faucet's code contains the `request(address)`
  * selector, and it keeps 0.0005 ETH behind for gas.
  *
@@ -12,7 +14,12 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { privateKeyToAccount, type LocalAccount } from "viem/accounts";
 import {
+  createPublicClient,
+  createWalletClient,
+  defineChain,
+  http,
   encodeFunctionData,
   formatEther,
   isAddress,
@@ -31,18 +38,36 @@ if (!name || !amount || !/^\d+(\.\d+)?$/.test(amount)) {
   console.error("Usage: pnpm fund:lreact <from-keystore-name> <eth-amount> [--to 0x...]");
   process.exit(2);
 }
-const from = readKeystore(
-  resolve(".secrets/keystores", name),
-  readFileSync(process.env.KEYSTORE_PASSWORD_FILE || ".secrets/keystore.pass", "utf8").trim(),
-);
+const from = name.startsWith("env:")
+  ? privateKeyToAccount(
+      `0x${(process.env[name.slice(4)] ?? "").trim().replace(/^0x/, "")}` as `0x${string}`,
+    )
+  : readKeystore(
+      resolve(".secrets/keystores", name),
+      readFileSync(process.env.KEYSTORE_PASSWORD_FILE || ".secrets/keystore.pass", "utf8").trim(),
+    );
 const to = (opt("to", from.address) as Address) ?? from.address;
 if (!isAddress(to)) throw new Error(`--to is not an address: ${to}`);
 const value = parseEther(amount);
 if (value > parseEther("5")) throw new Error("The faucet accepts at most 5 ETH per request.");
 
-const base = liveChain(BASE_SEPOLIA_ID, process.env.BASE_RPC_URL || PAYMENT_CHAINS[0].publicRpc);
+const sepolia = opt("chain", "base") === "sepolia";
+const rpcUrl = sepolia
+  ? process.env.SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com"
+  : process.env.BASE_RPC_URL || PAYMENT_CHAINS[0].publicRpc;
+const chain = defineChain({
+  id: sepolia ? 11155111 : BASE_SEPOLIA_ID,
+  name: sepolia ? "Ethereum Sepolia" : "Base Sepolia",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: { default: { http: [rpcUrl] } },
+});
+const base = {
+  pub: createPublicClient({ chain, transport: http(rpcUrl) }),
+  wallet: (account: LocalAccount) =>
+    createWalletClient({ account, chain, transport: http(rpcUrl) }),
+};
 const lasna = liveChain(LASNA_ID, process.env.LASNA_RPC_URL || LASNA.publicRpc);
-const faucet = FAUCETS.lasnaFaucetOnBase;
+const faucet = sepolia ? FAUCETS.lasnaFaucetOnSepolia : FAUCETS.lasnaFaucetOnBase;
 const abi = parseAbi(["function request(address receiver) payable"]);
 const data = encodeFunctionData({ abi, functionName: "request", args: [to] });
 const code = (await base.pub.getCode({ address: faucet })) ?? "0x";
@@ -52,7 +77,7 @@ if (!code.toLowerCase().includes(data.slice(2, 10).toLowerCase()))
 const have = await base.pub.getBalance({ address: from.address });
 if (have < value + parseEther("0.0005"))
   throw new Error(
-    `${name} has ${formatEther(have)} ETH on Base Sepolia; needs ${amount} plus 0.0005 for gas.`,
+    `${name} has ${formatEther(have)} ETH on ${chain.name}; needs ${amount} plus 0.0005 for gas.`,
   );
 const before = await lasna.pub.getBalance({ address: to });
 const w = base.wallet(from);

@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "runId": "normal-unichain-20261205T043812Z-8c49",
+  "scenario": "normal-unichain",
+  "kind": "live-testnet",
+  "commitSha": "396393c4cf573296aabfbafbdabdf9d464cb8504",
+  "deploymentId": "testnet-1796290929610",
+  "startedAt": "2026-12-05T04:38:12.729Z",
+  "endedAt": "2026-12-05T04:38:22.667Z",
+  "status": "failed",
+  "chainIds": [5318007, 84532, 1301],
+  "invoiceId": "0xe37b7adec794216e2d5bd6cd4354737196957febabd9852f81e3ef63e6fe1a9d",
+  "depositIds": [],
+  "amountRaw": "2000000",
+  "token": {
+    "symbol": "USDC",
+    "decimals": 6
+  },
+  "conditions": {
+    "network": "public testnets",
+    "merchantReceivingWallets": "the dedicated merchant wallet; received test USDC is returned to payer A after the balance check",
+    "payerWallets": "dedicated test wallets"
+  },
+  "steps": [],
+  "balances": {
+    "before": {
+      "84532:0x584d1e8cd857edbf957c2a8d561d57ffc4c27c02": "0",
+      "84532:0x5ae90f56f81da1674a7f1281aa4e847671895036": "19000000",
+      "84532:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "19000000",
+      "84532:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0",
+      "1301:0x584d1e8cd857edbf957c2a8d561d57ffc4c27c02": "0",
+      "1301:0x5ae90f56f81da1674a7f1281aa4e847671895036": "20000000",
+      "1301:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "20000000",
+      "1301:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0"
+    },
+    "after": {
+      "84532:0x584d1e8cd857edbf957c2a8d561d57ffc4c27c02": "0",
+      "84532:0x5ae90f56f81da1674a7f1281aa4e847671895036": "19000000",
+      "84532:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "19000000",
+      "84532:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0",
+      "1301:0x584d1e8cd857edbf957c2a8d561d57ffc4c27c02": "0",
+      "1301:0x5ae90f56f81da1674a7f1281aa4e847671895036": "20000000",
+      "1301:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "20000000",
+      "1301:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0"
+    }
+  },
+  "expected": {
+    "merchantReceivedRaw": {},
+    "refundedRaw": {},
+    "winnerDepositId": null
+  },
+  "measurements": {
+    "method": "One monotonic clock in this process. Chain state is polled every 2000 ms, so each value is accurate to about one poll interval plus RPC latency. Block timestamps are listed on each step and are not subtracted across chains.",
+    "depositSubmissionToDestinationReceiptMs": null,
+    "originReceiptToDecisionObservedMs": null,
+    "decisionObservedToRequestObservedMs": null,
+    "requestObservedToDestinationReceiptMs": null,
+    "retries": 0,
+    "gas": []
+  },
+  "failures": [
+    {
+      "step": "normal-unichain",
+      "reason": "The contract function \"registerInvoice\" reverted.\n\nError: RegistrationRateLimited()\n \nContract Call:\n  address:   0x3855457ec6E422aEFfc0F807D967428FF9Be1065\n  function:  registerInvoice((address merchant, bytes32 salt, uint256 amount, uint64 expiresAt, uint8 chainMask, address baseRecipient, address unichainRecipient, bytes32 metadataHash))\n  args:                     ({\"merchant\":\"0x584D1e8CD857edbF957c2A8D561D57ffC4c27C02\",\"salt\":\"0x34231dbee3dd8eaabbfe8fc48f2e9e904955ac598557470c4cbd734379991"
+    }
+  ],
+  "notes": null,
+  "reproduce": ["pnpm evidence:verify evidence/runs/normal-unichain-20261205T043812Z-8c49.json"]
+}

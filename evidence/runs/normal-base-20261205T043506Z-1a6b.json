@@ -1,0 +1,648 @@
+{
+  "schemaVersion": 1,
+  "runId": "normal-base-20261205T043506Z-1a6b",
+  "scenario": "normal-base",
+  "kind": "live-testnet",
+  "commitSha": "396393c4cf573296aabfbafbdabdf9d464cb8504",
+  "deploymentId": "testnet-1796290929610",
+  "startedAt": "2026-12-05T04:35:06.957Z",
+  "endedAt": "2026-12-05T04:35:39.696Z",
+  "status": "passed",
+  "chainIds": [5318007, 84532, 1301],
+  "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+  "depositIds": ["0x5b5b18023de9eeab5a8ec94659f581bb897bf540ed6ab587ebfe47451790fcfd"],
+  "amountRaw": "2000000",
+  "token": {
+    "symbol": "USDC",
+    "decimals": 6
+  },
+  "conditions": {
+    "network": "public testnets",
+    "merchantReceivingWallets": "the dedicated merchant wallet; received test USDC is returned to payer A after the balance check",
+    "payerWallets": "dedicated test wallets",
+    "decision": "accepted"
+  },
+  "steps": [
+    {
+      "label": "Invoice registered on Reactive Lasna",
+      "role": "register",
+      "chainId": 5318007,
+      "txHash": "0xd1a81a90f418615c6bcda492ea7cbce3a167645af76ca1ed84bbc4ab1b5c3532",
+      "blockNumber": "9986665",
+      "blockHash": "0x58e8db4c03b953de72bfe01d44d18cdcc9f9639652e2049c418ab52790d4a2a6",
+      "logIndex": 1,
+      "blockTimestamp": "2026-12-05T04:35:11.000Z",
+      "event": "InvoiceRegistered",
+      "fields": {
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "merchant": "0x584D1e8CD857edbF957c2A8D561D57ffC4c27C02",
+        "termsHash": "0x584898ebb325927cc5b4b4b2c1f1f73c759d74f93db68f8c68b5a06eb6ea2914",
+        "amount": "2000000",
+        "expiresAt": "1796448910",
+        "chainMask": 3
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Invoice phase Preparing on Reactive Lasna",
+      "role": "other",
+      "chainId": 5318007,
+      "txHash": "0xd1a81a90f418615c6bcda492ea7cbce3a167645af76ca1ed84bbc4ab1b5c3532",
+      "blockNumber": "9986665",
+      "blockHash": "0x58e8db4c03b953de72bfe01d44d18cdcc9f9639652e2049c418ab52790d4a2a6",
+      "logIndex": 2,
+      "blockTimestamp": "2026-12-05T04:35:11.000Z",
+      "event": "InvoicePhaseChanged",
+      "fields": {
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "phase": 1,
+        "version": "1"
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Callback requested from Reactive Lasna (attempt 1)",
+      "role": "callback_request",
+      "chainId": 5318007,
+      "txHash": "0xd1a81a90f418615c6bcda492ea7cbce3a167645af76ca1ed84bbc4ab1b5c3532",
+      "blockNumber": "9986665",
+      "blockHash": "0x58e8db4c03b953de72bfe01d44d18cdcc9f9639652e2049c418ab52790d4a2a6",
+      "logIndex": 5,
+      "blockTimestamp": "2026-12-05T04:35:11.000Z",
+      "event": "OperationRequested",
+      "fields": {
+        "opId": "0xdc9680d840a00eaa8d344b73ff55b368ca47dc1186f5a101ee3b456ee3cd417f",
+        "attempt": 1,
+        "requestedAt": "1796445311"
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Callback requested from Reactive Lasna (attempt 1)",
+      "role": "callback_request",
+      "chainId": 5318007,
+      "txHash": "0xd1a81a90f418615c6bcda492ea7cbce3a167645af76ca1ed84bbc4ab1b5c3532",
+      "blockNumber": "9986665",
+      "blockHash": "0x58e8db4c03b953de72bfe01d44d18cdcc9f9639652e2049c418ab52790d4a2a6",
+      "logIndex": 8,
+      "blockTimestamp": "2026-12-05T04:35:11.000Z",
+      "event": "OperationRequested",
+      "fields": {
+        "opId": "0x8ddb9c2daeb0a759e87ceed18d90f188e019a62694ef4b3bc1821542e1c57fdb",
+        "attempt": 1,
+        "requestedAt": "1796445311"
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Operation acknowledged on Reactive Lasna",
+      "role": "ack",
+      "chainId": 5318007,
+      "txHash": "0x4813f143525343aa60f697de36935f649932b177146e6b68f637668a24b09340",
+      "blockNumber": "9986666",
+      "blockHash": "0xf0559e4dc9ac47ef9905d42a53af5f475afa0dfd8f675e1f3888aee35fde8050",
+      "logIndex": 1,
+      "blockTimestamp": "2026-12-05T04:35:12.000Z",
+      "event": "OperationAcknowledged",
+      "fields": {
+        "opId": "0xdc9680d840a00eaa8d344b73ff55b368ca47dc1186f5a101ee3b456ee3cd417f",
+        "result": 1
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Escrow Prepared on Base Sepolia",
+      "role": "other",
+      "chainId": 84532,
+      "txHash": "0xc3f315825dd675c9cea889037f2f12bea4ba6cf08b69b28ac30341cc844e8ccd",
+      "blockNumber": "67617221",
+      "blockHash": "0x3f742d30489aa2e59d6b2ab2827de794df3011d0a26570229dbdea6ecacdab7a",
+      "logIndex": 3,
+      "blockTimestamp": "2026-12-05T04:35:13.000Z",
+      "event": "LocalPhaseChanged",
+      "fields": {
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "phase": 1,
+        "version": "1"
+      },
+      "finality": "included"
+    },
+    {
+      "label": "Operation applied on Base Sepolia",
+      "role": "destination",
+      "chainId": 84532,
+      "txHash": "0xc3f315825dd675c9cea889037f2f12bea4ba6cf08b69b28ac30341cc844e8ccd",
+      "blockNumber": "67617221",
+      "blockHash": "0x3f742d30489aa2e59d6b2ab2827de794df3011d0a26570229dbdea6ecacdab7a",
+      "logIndex": 4,
+      "blockTimestamp": "2026-12-05T04:35:13.000Z",
+      "event": "OperationApplied",
+      "fields": {
+        "opId": "0xdc9680d840a00eaa8d344b73ff55b368ca47dc1186f5a101ee3b456ee3cd417f",
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "kind": 1,
+        "subjectId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "payloadHash": "0x4ba8890d704f32abe07db1ff44263a85d0dab56e27079e883ab6c804d5bc3e65",
+        "result": 1,
+        "amount": "2000000",
+        "recipient": "0x584D1e8CD857edbF957c2A8D561D57ffC4c27C02"
+      },
+      "finality": "included"
+    },
+    {
+      "label": "Operation acknowledged on Reactive Lasna",
+      "role": "ack",
+      "chainId": 5318007,
+      "txHash": "0x86e734b42e4e277ccb8fa4c3495d1c6a4f84e49de8ea48ed1dee741e58c191f2",
+      "blockNumber": "9986667",
+      "blockHash": "0x4041ccc114d58468fb47856ddeae81e618ffebf4d2a8d8a48f6aa4a27d678975",
+      "logIndex": 1,
+      "blockTimestamp": "2026-12-05T04:35:13.000Z",
+      "event": "OperationAcknowledged",
+      "fields": {
+        "opId": "0x8ddb9c2daeb0a759e87ceed18d90f188e019a62694ef4b3bc1821542e1c57fdb",
+        "result": 1
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Invoice phase Open on Reactive Lasna",
+      "role": "other",
+      "chainId": 5318007,
+      "txHash": "0x86e734b42e4e277ccb8fa4c3495d1c6a4f84e49de8ea48ed1dee741e58c191f2",
+      "blockNumber": "9986667",
+      "blockHash": "0x4041ccc114d58468fb47856ddeae81e618ffebf4d2a8d8a48f6aa4a27d678975",
+      "logIndex": 2,
+      "blockTimestamp": "2026-12-05T04:35:13.000Z",
+      "event": "InvoicePhaseChanged",
+      "fields": {
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "phase": 2,
+        "version": "2"
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Callback requested from Reactive Lasna (attempt 1)",
+      "role": "callback_request",
+      "chainId": 5318007,
+      "txHash": "0x86e734b42e4e277ccb8fa4c3495d1c6a4f84e49de8ea48ed1dee741e58c191f2",
+      "blockNumber": "9986667",
+      "blockHash": "0x4041ccc114d58468fb47856ddeae81e618ffebf4d2a8d8a48f6aa4a27d678975",
+      "logIndex": 5,
+      "blockTimestamp": "2026-12-05T04:35:13.000Z",
+      "event": "OperationRequested",
+      "fields": {
+        "opId": "0x7287268aba19b0b7ace428ac5c090ed29838dde2a555cd543c73b1c0969c74a5",
+        "attempt": 1,
+        "requestedAt": "1796445313"
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Callback requested from Reactive Lasna (attempt 1)",
+      "role": "callback_request",
+      "chainId": 5318007,
+      "txHash": "0x86e734b42e4e277ccb8fa4c3495d1c6a4f84e49de8ea48ed1dee741e58c191f2",
+      "blockNumber": "9986667",
+      "blockHash": "0x4041ccc114d58468fb47856ddeae81e618ffebf4d2a8d8a48f6aa4a27d678975",
+      "logIndex": 8,
+      "blockTimestamp": "2026-12-05T04:35:13.000Z",
+      "event": "OperationRequested",
+      "fields": {
+        "opId": "0x8cf5647007e6516f4df6fb09f3a0737ed22bd521d895d4f288c1c6a8546b12fe",
+        "attempt": 1,
+        "requestedAt": "1796445313"
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Escrow Prepared on Unichain Sepolia",
+      "role": "other",
+      "chainId": 1301,
+      "txHash": "0xca033add8208ee4d5cc8f5f4997f6a6cf09d904e73cc3f1cb87c559f439e68c4",
+      "blockNumber": "69592886",
+      "blockHash": "0x45458ab7704ad4cd19eb748a8f032deceaa72a79b9d7fc7ab26c212fd0f99773",
+      "logIndex": 0,
+      "blockTimestamp": "2026-12-05T04:35:14.000Z",
+      "event": "LocalPhaseChanged",
+      "fields": {
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "phase": 1,
+        "version": "1"
+      },
+      "finality": "included"
+    },
+    {
+      "label": "Operation applied on Unichain Sepolia",
+      "role": "destination",
+      "chainId": 1301,
+      "txHash": "0xca033add8208ee4d5cc8f5f4997f6a6cf09d904e73cc3f1cb87c559f439e68c4",
+      "blockNumber": "69592886",
+      "blockHash": "0x45458ab7704ad4cd19eb748a8f032deceaa72a79b9d7fc7ab26c212fd0f99773",
+      "logIndex": 1,
+      "blockTimestamp": "2026-12-05T04:35:14.000Z",
+      "event": "OperationApplied",
+      "fields": {
+        "opId": "0x8ddb9c2daeb0a759e87ceed18d90f188e019a62694ef4b3bc1821542e1c57fdb",
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "kind": 1,
+        "subjectId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "payloadHash": "0xeb09a1949df05517ccd0eebaa7f351e0a0db7371ca12d0a1874502a7f6160b6c",
+        "result": 1,
+        "amount": "2000000",
+        "recipient": "0x584D1e8CD857edbF957c2A8D561D57ffC4c27C02"
+      },
+      "finality": "included"
+    },
+    {
+      "label": "Operation acknowledged on Reactive Lasna",
+      "role": "ack",
+      "chainId": 5318007,
+      "txHash": "0xc325b90fe320e08adfe76287166cc0c79c0415990322fb18f32405b5b6f74475",
+      "blockNumber": "9986668",
+      "blockHash": "0xb3e5f59aa29fafa48b060ce909a6079e1c121295f9c171d91c4f35e5563b5c0a",
+      "logIndex": 1,
+      "blockTimestamp": "2026-12-05T04:35:14.000Z",
+      "event": "OperationAcknowledged",
+      "fields": {
+        "opId": "0x7287268aba19b0b7ace428ac5c090ed29838dde2a555cd543c73b1c0969c74a5",
+        "result": 1
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Escrow Open on Base Sepolia",
+      "role": "other",
+      "chainId": 84532,
+      "txHash": "0x4b8412159c74790234e2a43d68aa707d001645025c5b6220febe6cf3b0bebbc7",
+      "blockNumber": "67617233",
+      "blockHash": "0xf9efa1611bb2d9faf510f6be60bf188ade4ea8c6bb772a65ae2e6e826ff43c94",
+      "logIndex": 1,
+      "blockTimestamp": "2026-12-05T04:35:15.000Z",
+      "event": "LocalPhaseChanged",
+      "fields": {
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "phase": 2,
+        "version": "2"
+      },
+      "finality": "included"
+    },
+    {
+      "label": "Operation applied on Base Sepolia",
+      "role": "destination",
+      "chainId": 84532,
+      "txHash": "0x4b8412159c74790234e2a43d68aa707d001645025c5b6220febe6cf3b0bebbc7",
+      "blockNumber": "67617233",
+      "blockHash": "0xf9efa1611bb2d9faf510f6be60bf188ade4ea8c6bb772a65ae2e6e826ff43c94",
+      "logIndex": 2,
+      "blockTimestamp": "2026-12-05T04:35:15.000Z",
+      "event": "OperationApplied",
+      "fields": {
+        "opId": "0x7287268aba19b0b7ace428ac5c090ed29838dde2a555cd543c73b1c0969c74a5",
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "kind": 2,
+        "subjectId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "payloadHash": "0x85bef0b463a93102332b89d4a817e3b0ec01c8d4ca65b110f4778b91fe09b0f9",
+        "result": 1,
+        "amount": "0",
+        "recipient": "0x0000000000000000000000000000000000000000"
+      },
+      "finality": "included"
+    },
+    {
+      "label": "Operation acknowledged on Reactive Lasna",
+      "role": "ack",
+      "chainId": 5318007,
+      "txHash": "0x95f60666cf2b4c863acfe448b3c63e8c771037485044671adfde7e9d02ca203d",
+      "blockNumber": "9986669",
+      "blockHash": "0x4c151021aa02aeb0df6267c30b85d028f4c644f70dfa5d266cc5a9ba876e94cf",
+      "logIndex": 1,
+      "blockTimestamp": "2026-12-05T04:35:15.000Z",
+      "event": "OperationAcknowledged",
+      "fields": {
+        "opId": "0x8cf5647007e6516f4df6fb09f3a0737ed22bd521d895d4f288c1c6a8546b12fe",
+        "result": 1
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Escrow Open on Unichain Sepolia",
+      "role": "other",
+      "chainId": 1301,
+      "txHash": "0x5da54e44153ed3e2729a02cf00a8a5f5643bc720b3bd1a6458eeef9200166dc9",
+      "blockNumber": "69592888",
+      "blockHash": "0xb8dcaf2782abff683bdc06af61e302b4f29758c20bf4a7212481f2114186a9ba",
+      "logIndex": 0,
+      "blockTimestamp": "2026-12-05T04:35:16.000Z",
+      "event": "LocalPhaseChanged",
+      "fields": {
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "phase": 2,
+        "version": "2"
+      },
+      "finality": "included"
+    },
+    {
+      "label": "Operation applied on Unichain Sepolia",
+      "role": "destination",
+      "chainId": 1301,
+      "txHash": "0x5da54e44153ed3e2729a02cf00a8a5f5643bc720b3bd1a6458eeef9200166dc9",
+      "blockNumber": "69592888",
+      "blockHash": "0xb8dcaf2782abff683bdc06af61e302b4f29758c20bf4a7212481f2114186a9ba",
+      "logIndex": 1,
+      "blockTimestamp": "2026-12-05T04:35:16.000Z",
+      "event": "OperationApplied",
+      "fields": {
+        "opId": "0x8cf5647007e6516f4df6fb09f3a0737ed22bd521d895d4f288c1c6a8546b12fe",
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "kind": 2,
+        "subjectId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "payloadHash": "0xbad10a2172f187b6eb06901e5d1e6766fda999a17d6b76e6be633cdbfa36ce31",
+        "result": 1,
+        "amount": "0",
+        "recipient": "0x0000000000000000000000000000000000000000"
+      },
+      "finality": "included"
+    },
+    {
+      "label": "Payer: approve exactly 2000000 base units",
+      "role": "other",
+      "chainId": 84532,
+      "txHash": "0x3e1c0e525cae265280a181c9125b4ca098db9cfeaad3ba384e15597049aa64c0",
+      "blockNumber": "67617257",
+      "blockHash": "0x14dc5e595186e7148eda16481684bf46185dc11c2a18420a2303fe935611b6cf",
+      "logIndex": null,
+      "blockTimestamp": "2026-12-05T04:35:20.000Z",
+      "event": null,
+      "fields": null,
+      "finality": "included"
+    },
+    {
+      "label": "Invoice phase Committed on Reactive Lasna",
+      "role": "other",
+      "chainId": 5318007,
+      "txHash": "0x624fa1f3a05f30481f0e4a3d3f245fd0c441aff68b2ab8cb8336c297e3197e2e",
+      "blockNumber": "9986673",
+      "blockHash": "0x005efbecc1e1d4216d4c0aae769248852b0b45564f1d965a670ed583888df61d",
+      "logIndex": 2,
+      "blockTimestamp": "2026-12-05T04:35:20.000Z",
+      "event": "InvoicePhaseChanged",
+      "fields": {
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "phase": 3,
+        "version": "3"
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Reactive decision on Reactive Lasna: accept",
+      "role": "decision",
+      "chainId": 5318007,
+      "txHash": "0x624fa1f3a05f30481f0e4a3d3f245fd0c441aff68b2ab8cb8336c297e3197e2e",
+      "blockNumber": "9986673",
+      "blockHash": "0x005efbecc1e1d4216d4c0aae769248852b0b45564f1d965a670ed583888df61d",
+      "logIndex": 3,
+      "blockTimestamp": "2026-12-05T04:35:20.000Z",
+      "event": "DepositDecided",
+      "fields": {
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "depositId": "0x5b5b18023de9eeab5a8ec94659f581bb897bf540ed6ab587ebfe47451790fcfd",
+        "originChainId": "84532",
+        "decision": 1,
+        "reason": 1,
+        "releaseAmount": "2000000",
+        "refundAmount": "0",
+        "releaseOpId": "0x17189c9ff68b1914e2f9b5476900ee5014bf2597e46c51266830b7b2b8fa06b2",
+        "refundOpId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "originTxHash": "0x71cb60c2a3553daec6f75972a7d2ef9cc19d545f46acb0ab2e544dc78ad8fee6",
+        "originLogIndex": "2"
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Callback requested from Reactive Lasna (attempt 1)",
+      "role": "callback_request",
+      "chainId": 5318007,
+      "txHash": "0x624fa1f3a05f30481f0e4a3d3f245fd0c441aff68b2ab8cb8336c297e3197e2e",
+      "blockNumber": "9986673",
+      "blockHash": "0x005efbecc1e1d4216d4c0aae769248852b0b45564f1d965a670ed583888df61d",
+      "logIndex": 5,
+      "blockTimestamp": "2026-12-05T04:35:20.000Z",
+      "event": "OperationRequested",
+      "fields": {
+        "opId": "0x17189c9ff68b1914e2f9b5476900ee5014bf2597e46c51266830b7b2b8fa06b2",
+        "attempt": 1,
+        "requestedAt": "1796445320"
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Deposit received in escrow on Base Sepolia",
+      "role": "deposit",
+      "chainId": 84532,
+      "txHash": "0x71cb60c2a3553daec6f75972a7d2ef9cc19d545f46acb0ab2e544dc78ad8fee6",
+      "blockNumber": "67617262",
+      "blockHash": "0x9bcb626372cc3b92b1f37cb695e79dcceb69742c78b18d640495fce82df051b2",
+      "logIndex": 2,
+      "blockTimestamp": "2026-12-05T04:35:21.000Z",
+      "event": "DepositReceived",
+      "fields": {
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "depositId": "0x5b5b18023de9eeab5a8ec94659f581bb897bf540ed6ab587ebfe47451790fcfd",
+        "payer": "0x5ae90F56F81Da1674A7F1281aa4E847671895036",
+        "termsHash": "0x584898ebb325927cc5b4b4b2c1f1f73c759d74f93db68f8c68b5a06eb6ea2914",
+        "amount": "2000000",
+        "depositedAt": "1796445321"
+      },
+      "finality": "included"
+    },
+    {
+      "label": "Operation acknowledged on Reactive Lasna",
+      "role": "ack",
+      "chainId": 5318007,
+      "txHash": "0xddb23de3aa81c96ef04ddb8957a592c944a199fe02e171c2d4ca2dfa18603d20",
+      "blockNumber": "9986674",
+      "blockHash": "0xf4185122636d8c2bdc1383bd51e266c774305f0edda5c57f3df5bb4f2ead13ea",
+      "logIndex": 1,
+      "blockTimestamp": "2026-12-05T04:35:21.000Z",
+      "event": "OperationAcknowledged",
+      "fields": {
+        "opId": "0x17189c9ff68b1914e2f9b5476900ee5014bf2597e46c51266830b7b2b8fa06b2",
+        "result": 1
+      },
+      "finality": "finalized"
+    },
+    {
+      "label": "Operation applied on Base Sepolia",
+      "role": "destination",
+      "chainId": 84532,
+      "txHash": "0x095488bb58976217f8a4996e97f382ce8a51ba72f9d00d586c629fabbbdb2bae",
+      "blockNumber": "67617266",
+      "blockHash": "0x88c437f7e8faa895a2a9886c8cff37d8fef284e9b99554e8bbb6c68b2b38b9d6",
+      "logIndex": 1,
+      "blockTimestamp": "2026-12-05T04:35:22.000Z",
+      "event": "OperationApplied",
+      "fields": {
+        "opId": "0x17189c9ff68b1914e2f9b5476900ee5014bf2597e46c51266830b7b2b8fa06b2",
+        "invoiceId": "0xc1e4672240f15ab2297f3f2e6b337fb8785acd1f870b661ec877975aac14452e",
+        "kind": 4,
+        "subjectId": "0x5b5b18023de9eeab5a8ec94659f581bb897bf540ed6ab587ebfe47451790fcfd",
+        "payloadHash": "0x085dc36c9fc3840397db20310462bacb53669820e866aea29ef797d81126240d",
+        "result": 1,
+        "amount": "2000000",
+        "recipient": "0x584D1e8CD857edbF957c2A8D561D57ffC4c27C02"
+      },
+      "finality": "included"
+    },
+    {
+      "label": "Merchant returns 2000000 base units of test USDC to payer A for the next run",
+      "role": "funding",
+      "chainId": 84532,
+      "txHash": "0x779667252c1ed8e7e4de4e076eb297c1003bffa7f32a0ee007ac5789d60b41b0",
+      "blockNumber": "67617305",
+      "blockHash": "0xf3db19ec4d3f4b8f954de681ebc7686a5027982a2b643c6e6806eebc1b318ace",
+      "logIndex": null,
+      "blockTimestamp": "2026-12-05T04:35:29.000Z",
+      "event": null,
+      "fields": null,
+      "finality": "included"
+    }
+  ],
+  "balances": {
+    "before": {
+      "84532:0x584d1e8cd857edbf957c2a8d561d57ffc4c27c02": "0",
+      "84532:0x5ae90f56f81da1674a7f1281aa4e847671895036": "19000000",
+      "84532:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "19000000",
+      "84532:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0",
+      "1301:0x584d1e8cd857edbf957c2a8d561d57ffc4c27c02": "0",
+      "1301:0x5ae90f56f81da1674a7f1281aa4e847671895036": "20000000",
+      "1301:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "20000000",
+      "1301:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0"
+    },
+    "after": {
+      "84532:0x584d1e8cd857edbf957c2a8d561d57ffc4c27c02": "2000000",
+      "84532:0x5ae90f56f81da1674a7f1281aa4e847671895036": "17000000",
+      "84532:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "19000000",
+      "84532:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0",
+      "1301:0x584d1e8cd857edbf957c2a8d561d57ffc4c27c02": "0",
+      "1301:0x5ae90f56f81da1674a7f1281aa4e847671895036": "20000000",
+      "1301:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "20000000",
+      "1301:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0"
+    }
+  },
+  "expected": {
+    "merchantReceivedRaw": {
+      "84532:0x584d1e8cd857edbf957c2a8d561d57ffc4c27c02": "2000000"
+    },
+    "refundedRaw": {},
+    "winnerDepositId": "0x5b5b18023de9eeab5a8ec94659f581bb897bf540ed6ab587ebfe47451790fcfd"
+  },
+  "measurements": {
+    "method": "One monotonic clock in this process. Chain state is polled every 2000 ms, so each value is accurate to about one poll interval plus RPC latency. Block timestamps are listed on each step and are not subtracted across chains.",
+    "depositSubmissionToDestinationReceiptMs": 4763,
+    "originReceiptToDecisionObservedMs": 2425,
+    "decisionObservedToRequestObservedMs": 921,
+    "requestObservedToDestinationReceiptMs": 282,
+    "retries": 0,
+    "gas": [
+      {
+        "chainId": 5318007,
+        "txHash": "0xd1a81a90f418615c6bcda492ea7cbce3a167645af76ca1ed84bbc4ab1b5c3532",
+        "gasUsed": "516398",
+        "effectiveGasPrice": "112000000000"
+      },
+      {
+        "chainId": 5318007,
+        "txHash": "0x4813f143525343aa60f697de36935f649932b177146e6b68f637668a24b09340",
+        "gasUsed": "91071",
+        "effectiveGasPrice": "100000000000"
+      },
+      {
+        "chainId": 84532,
+        "txHash": "0xc3f315825dd675c9cea889037f2f12bea4ba6cf08b69b28ac30341cc844e8ccd",
+        "gasUsed": "270740",
+        "effectiveGasPrice": "6000000"
+      },
+      {
+        "chainId": 5318007,
+        "txHash": "0x86e734b42e4e277ccb8fa4c3495d1c6a4f84e49de8ea48ed1dee741e58c191f2",
+        "gasUsed": "304392",
+        "effectiveGasPrice": "100000000000"
+      },
+      {
+        "chainId": 1301,
+        "txHash": "0xca033add8208ee4d5cc8f5f4997f6a6cf09d904e73cc3f1cb87c559f439e68c4",
+        "gasUsed": "270728",
+        "effectiveGasPrice": "1500000"
+      },
+      {
+        "chainId": 5318007,
+        "txHash": "0xc325b90fe320e08adfe76287166cc0c79c0415990322fb18f32405b5b6f74475",
+        "gasUsed": "86258",
+        "effectiveGasPrice": "100000000000"
+      },
+      {
+        "chainId": 84532,
+        "txHash": "0x4b8412159c74790234e2a43d68aa707d001645025c5b6220febe6cf3b0bebbc7",
+        "gasUsed": "173337",
+        "effectiveGasPrice": "6000000"
+      },
+      {
+        "chainId": 5318007,
+        "txHash": "0x95f60666cf2b4c863acfe448b3c63e8c771037485044671adfde7e9d02ca203d",
+        "gasUsed": "86376",
+        "effectiveGasPrice": "100000000000"
+      },
+      {
+        "chainId": 1301,
+        "txHash": "0x5da54e44153ed3e2729a02cf00a8a5f5643bc720b3bd1a6458eeef9200166dc9",
+        "gasUsed": "173325",
+        "effectiveGasPrice": "1500000"
+      },
+      {
+        "chainId": 84532,
+        "txHash": "0x3e1c0e525cae265280a181c9125b4ca098db9cfeaad3ba384e15597049aa64c0",
+        "gasUsed": "55437",
+        "effectiveGasPrice": "6000000"
+      },
+      {
+        "chainId": 5318007,
+        "txHash": "0x624fa1f3a05f30481f0e4a3d3f245fd0c441aff68b2ab8cb8336c297e3197e2e",
+        "gasUsed": "349086",
+        "effectiveGasPrice": "100000000000"
+      },
+      {
+        "chainId": 84532,
+        "txHash": "0x71cb60c2a3553daec6f75972a7d2ef9cc19d545f46acb0ab2e544dc78ad8fee6",
+        "gasUsed": "189148",
+        "effectiveGasPrice": "6000000"
+      },
+      {
+        "chainId": 5318007,
+        "txHash": "0xddb23de3aa81c96ef04ddb8957a592c944a199fe02e171c2d4ca2dfa18603d20",
+        "gasUsed": "86477",
+        "effectiveGasPrice": "100000000000"
+      },
+      {
+        "chainId": 84532,
+        "txHash": "0x095488bb58976217f8a4996e97f382ce8a51ba72f9d00d586c629fabbbdb2bae",
+        "gasUsed": "305084",
+        "effectiveGasPrice": "6000000"
+      },
+      {
+        "chainId": 84532,
+        "txHash": "0x779667252c1ed8e7e4de4e076eb297c1003bffa7f32a0ee007ac5789d60b41b0",
+        "gasUsed": "40259",
+        "effectiveGasPrice": "6000000"
+      }
+    ]
+  },
+  "failures": [],
+  "notes": null,
+  "reproduce": [
+    "pnpm evidence:verify evidence/runs/normal-base-20261205T043506Z-1a6b.json",
+    "cast receipt 0xd1a81a90f418615c6bcda492ea7cbce3a167645af76ca1ed84bbc4ab1b5c3532 --rpc-url <LASNA_RPC_URL>",
+    "cast receipt 0xd1a81a90f418615c6bcda492ea7cbce3a167645af76ca1ed84bbc4ab1b5c3532 --rpc-url <LASNA_RPC_URL>"
+  ]
+}

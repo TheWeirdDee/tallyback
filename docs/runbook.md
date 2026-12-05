@@ -110,8 +110,9 @@ after, observer timings and gas. `callback-recovery` is not part of `--scenario 
 (`pnpm smoke:live --scenario callback-recovery`) with `DEPLOYER_KEYSTORE_PATH` set. It induces one real delivery
 failure by having the owner lower the Release callback gas limit below the proxy overhead, checks that the funds
 stay in escrow, restores the limit (also when the run fails) and has anyone request the same recorded release
-again; the merchant must receive the amount exactly once. Commit only records whose `evidence:verify` result is
-PASS.
+again; the merchant must receive the amount exactly once. Commit every record, failed ones included: the
+campaign denominator counts them and the proof page labels them failed. `evidence:verify` reports a failed
+record as FAIL by design; a passed record must verify as PASS before it is committed.
 
 ## 7. Backups and rollback
 

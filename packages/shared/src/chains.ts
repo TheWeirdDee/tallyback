@@ -100,6 +100,8 @@ export const FAUCETS = {
   lasnaDocs: "https://dev.reactive.network/reactive-mainnet",
   /** Faucet contract that mints lREACT for Base Sepolia ETH (docs: 1 ETH -> 100 lREACT). */
   lasnaFaucetOnBase: "0x2afaFD298b23b62760711756088F75B7409f5967" as Address,
+  /** The same faucet on Ethereum Sepolia (code checked for `request(address)` on 2026-12-05). */
+  lasnaFaucetOnSepolia: "0x9b9BB25f1A81078C544C829c5EB7822d747Cf434" as Address,
 } as const;
 
 export function paymentChainById(id: number): PaymentChain | undefined {

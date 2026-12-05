@@ -14,11 +14,12 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { formatEther, type Address } from "viem";
-import { LASNA, LASNA_ID, type EvidenceRun } from "@tallyback/shared";
+import { erc20Abi, formatEther, type Address } from "viem";
+import { LASNA, LASNA_ID, PAYMENT_CHAINS, type EvidenceRun } from "@tallyback/shared";
 import { payableAbi } from "@tallyback/shared/abi";
 import { loadManifest } from "@tallyback/shared/node";
 import { flag, loadDotEnv, opt } from "./lib/env";
+import { readKeystore } from "./lib/keystore";
 import { liveChain } from "./lib/live";
 
 loadDotEnv();
@@ -32,7 +33,7 @@ const COHORTS: { name: string; target: number; scenarios: Scenario[]; note?: str
     name: "Competing cross-chain deposits",
     target: 10,
     scenarios: ["competing-deposits"],
-    note: "at least one win for each network, by natural order",
+    note: "at least one win for each network; broadcast order recorded per run",
   },
   {
     name: "Late additional, partial and excess deposits",
@@ -262,6 +263,53 @@ if (!flag("run")) {
   process.exit(0);
 }
 
+/**
+ * Races send the winner's USDC to the merchant, who returns it to payer A, so payer B drifts down on whichever
+ * network it pays from. Before each run, if a payer is close to the 12 USDC the preflight requires on a chain,
+ * move half the difference from the other payer. These are transfers between the campaign's own test wallets.
+ */
+async function rebalancePayers(): Promise<void> {
+  const pa = process.env.PAYER_A_KEYSTORE_PATH;
+  const pb = process.env.PAYER_B_KEYSTORE_PATH;
+  if (!pa || !pb) return;
+  const pw = readFileSync(
+    process.env.KEYSTORE_PASSWORD_FILE || ".secrets/keystore.pass",
+    "utf8",
+  ).trim();
+  const [A, B] = [readKeystore(resolve(pa), pw), readKeystore(resolve(pb), pw)];
+  for (const def of PAYMENT_CHAINS) {
+    const rpc =
+      (def.id === PAYMENT_CHAINS[0].id ? process.env.BASE_RPC_URL : process.env.UNICHAIN_RPC_URL) ||
+      def.publicRpc;
+    const c = liveChain(def.id, rpc);
+    const bal = (w: Address) =>
+      c.pub.readContract({
+        address: def.usdc,
+        abi: erc20Abi,
+        functionName: "balanceOf",
+        args: [w],
+      });
+    const [a, b] = [await bal(A.address), await bal(B.address)];
+    if ((a < b ? a : b) >= 14_000_000n) continue;
+    const move = ((a > b ? a - b : b - a) / 2n / 1_000_000n) * 1_000_000n;
+    if (move < 1_000_000n) continue;
+    const [from, to] = a > b ? [A, B] : [B, A];
+    const w = c.wallet(from);
+    const hash = await w.writeContract({
+      account: from,
+      chain: w.chain,
+      address: def.usdc,
+      abi: erc20Abi,
+      functionName: "transfer",
+      args: [to.address, move],
+    });
+    await c.pub.waitForTransactionReceipt({ hash });
+    console.log(
+      `Rebalanced ${Number(move) / 1e6} test USDC between the payers on ${def.name} (${hash}).`,
+    );
+  }
+}
+
 const max = Number(opt("max", "1000"));
 let done = 0;
 let failed = 0;
@@ -269,6 +317,9 @@ for (;;) {
   const next = plan(runs)[0];
   if (!next || done >= max) break;
   console.log(`\n=== campaign run ${done + 1}: ${next} ===`);
+  await rebalancePayers().catch((e) =>
+    console.log(`Payer rebalance skipped: ${e instanceof Error ? e.message : String(e)}`),
+  );
   // Alternate the broadcast order in races toward the direction with fewer wins (disclosed per record).
   const wins = (net: string) =>
     runs.filter(
