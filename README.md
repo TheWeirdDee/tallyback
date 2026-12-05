@@ -13,7 +13,7 @@ retries) by calling the coordinator's permissionless `processDue`; see [Known li
 | **Live app**           | https://tallyback-chi.vercel.app ([how to use it](https://tallyback-chi.vercel.app/guide))                                       |
 | **On-chain proof**     | https://tallyback-chi.vercel.app/proof: ten scenarios run live on the public testnets, every step linked to its explorer         |
 | **Demo video**         | [Watch on YouTube](https://youtu.be/SYf87knSnOs) (2 min 23 s)                                                                    |
-| **Buildathon track**   | Reactive Omni Buildathon, **Every Second Counts**                                                                                |
+| **Buildathon track**   | Reactive Omni Buildathon, **Set It and Forget It**                                                                               |
 | **Deployed contracts** | `0x3855457ec6E422aEFfc0F807D967428FF9Be1065` on all three networks ([details](#deployed-contracts)), source verified on Sourcify |
 | **Status**             | Testnet only. No real funds. No third-party audit                                                                                |
 

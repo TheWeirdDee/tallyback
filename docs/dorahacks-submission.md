@@ -14,7 +14,7 @@
 
 > A client can pay one invoice on **Base Sepolia or Unichain Sepolia**. If they pay twice, on one network or on both, a **Reactive** contract on Lasna settles exactly one payment to the merchant and returns every duplicate or excess deposit to the wallet that sent it, on the network it came from. No bridge, and no server decides who gets paid.
 
-Built for the Reactive Omni Buildathon, track **Every Second Counts**. Testnet only, no real funds, not audited.
+Built for the Reactive Omni Buildathon, track **Set It and Forget It**. Testnet only, no real funds, not audited.
 
 - Demo video (2 min 23 s): https://youtu.be/SYf87knSnOs
 - Live app: https://tallyback-chi.vercel.app
