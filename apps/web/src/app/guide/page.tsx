@@ -178,7 +178,12 @@ export default function GuidePage() {
 
           <div className="space-y-3">
             <h3 className="text-lg font-semibold">What each wallet needs</h3>
-            <div className="overflow-x-auto rounded-[10px] border border-line">
+            <div
+              className="overflow-x-auto rounded-[10px] border border-line"
+              tabIndex={0}
+              role="region"
+              aria-label="Wallet funding requirements (scrolls sideways on small screens)"
+            >
               <table className="w-full min-w-[34rem] text-left text-[15px]">
                 <thead className="bg-sunken text-sm text-ink-3">
                   <tr>
@@ -249,7 +254,12 @@ export default function GuidePage() {
               The app asks your wallet to add each network the first time it is needed. To add them
               by hand:
             </p>
-            <div className="overflow-x-auto rounded-[10px] border border-line">
+            <div
+              className="overflow-x-auto rounded-[10px] border border-line"
+              tabIndex={0}
+              role="region"
+              aria-label="Network settings (scrolls sideways on small screens)"
+            >
               <table className="w-full min-w-[34rem] text-left text-sm">
                 <thead className="bg-sunken text-ink-3">
                   <tr>

@@ -55,7 +55,8 @@ function HealthBanner() {
         tone={h.overall === "critical" ? "red" : "amber"}
         title="The automation has insufficient network funds."
       >
-        New payments may be unavailable; existing decisions can be retried after funding.{" "}
+        A wallet that pays for Reactive gas (the coordinator reserve or the keeper) is low on
+        lREACT. Registered invoices stay safe; expiries and retries wait until it is topped up.{" "}
         <Link className="font-medium underline" href="/app/health">
           View health
         </Link>
