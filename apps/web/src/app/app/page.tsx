@@ -67,7 +67,7 @@ export default function Overview() {
       <PageTitle title="Overview" />
       <PageHeader
         title="Overview"
-        description="Totals come from confirmed on-chain transfers. A requested callback is never counted as paid."
+        description="Payments to your invoices, from confirmed on-chain transfers. Your wallet balance is not shown here; check it in your wallet. A requested callback is never counted as paid."
         actions={<LinkButton href="/app/invoices/new">Create invoice</LinkButton>}
       />
 

@@ -44,10 +44,10 @@ function HealthBanner() {
   }
   const h = q.data?.data;
   if (!h || h.overall === "healthy") return null;
-  const funding = h.chains.some(
-    (c) =>
-      c.reasons.some((r) => /funds|debt/i.test(r)) &&
-      (c.status === "critical" || c.status === "degraded"),
+  // A funding reason wins over "unknown": an unconfirmed subscription check must not hide a real,
+  // actionable shortfall behind a vague banner.
+  const funding = h.chains.some((c) =>
+    c.reasons.some((r) => /funds cover|debt is outstanding|keeper wallet holds less/i.test(r)),
   );
   if (funding) {
     return (
