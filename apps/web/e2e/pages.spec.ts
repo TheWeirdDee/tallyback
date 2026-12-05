@@ -65,7 +65,16 @@ async function accessible(page: Page) {
   ).toEqual([]);
 }
 
-const PUBLIC = ["/", "/connect", "/docs", "/guide", "/proof", "/privacy", "/terms", "/does-not-exist"];
+const PUBLIC = [
+  "/",
+  "/connect",
+  "/docs",
+  "/guide",
+  "/proof",
+  "/privacy",
+  "/terms",
+  "/does-not-exist",
+];
 
 for (const vp of VIEWPORTS) {
   test.describe(`viewport ${vp.name}`, () => {
@@ -169,7 +178,16 @@ test("every internal link on the public pages resolves, and external links are s
   request,
 }) => {
   const seen = new Set<string>();
-  for (const path of ["/", "/docs", "/guide", "/proof", "/privacy", "/terms", "/connect", payLink]) {
+  for (const path of [
+    "/",
+    "/docs",
+    "/guide",
+    "/proof",
+    "/privacy",
+    "/terms",
+    "/connect",
+    payLink,
+  ]) {
     await page.goto(path);
     const links = await page.$$eval("a[href]", (as) =>
       as.map((a) => ({
