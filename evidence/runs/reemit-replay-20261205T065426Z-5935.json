@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "runId": "reemit-replay-20261205T065426Z-5935",
+  "scenario": "reemit-replay",
+  "kind": "live-testnet",
+  "commitSha": "396393c4cf573296aabfbafbdabdf9d464cb8504",
+  "deploymentId": "testnet-1796290929610",
+  "startedAt": "2026-12-05T06:54:26.346Z",
+  "endedAt": "2026-12-05T06:54:40.285Z",
+  "status": "failed",
+  "chainIds": [5318007, 84532, 1301],
+  "invoiceId": "0x2b0cec70cf180117776893879fed2d8e348e6487f70eff63d372e446ade6c5cd",
+  "depositIds": [],
+  "amountRaw": "2000000",
+  "token": {
+    "symbol": "USDC",
+    "decimals": 6
+  },
+  "conditions": {
+    "network": "public testnets",
+    "merchantReceivingWallets": "the dedicated merchant wallet; received test USDC is returned to payer A after the balance check",
+    "payerWallets": "dedicated test wallets"
+  },
+  "steps": [],
+  "balances": {
+    "before": {
+      "84532:0x640d9bbd20c4ef566a2f29b1ffd35277f36199b5": "2000000",
+      "84532:0x5ae90f56f81da1674a7f1281aa4e847671895036": "19000000",
+      "84532:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "19000000",
+      "84532:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0",
+      "1301:0x640d9bbd20c4ef566a2f29b1ffd35277f36199b5": "0",
+      "1301:0x5ae90f56f81da1674a7f1281aa4e847671895036": "26000000",
+      "1301:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "14000000",
+      "1301:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0"
+    },
+    "after": {
+      "84532:0x640d9bbd20c4ef566a2f29b1ffd35277f36199b5": "2000000",
+      "84532:0x5ae90f56f81da1674a7f1281aa4e847671895036": "19000000",
+      "84532:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "19000000",
+      "84532:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0",
+      "1301:0x640d9bbd20c4ef566a2f29b1ffd35277f36199b5": "0",
+      "1301:0x5ae90f56f81da1674a7f1281aa4e847671895036": "26000000",
+      "1301:0x1102a1cc2b2b71e37fafa031e7dadb3a388d3ff3": "14000000",
+      "1301:0x3855457ec6e422aeffc0f807d967428ff9be1065": "0"
+    }
+  },
+  "expected": {
+    "merchantReceivedRaw": {},
+    "refundedRaw": {},
+    "winnerDepositId": null
+  },
+  "measurements": {
+    "method": "One monotonic clock in this process. Chain state is polled every 2000 ms, so each value is accurate to about one poll interval plus RPC latency. Block timestamps are listed on each step and are not subtracted across chains.",
+    "depositSubmissionToDestinationReceiptMs": null,
+    "originReceiptToDecisionObservedMs": null,
+    "decisionObservedToRequestObservedMs": null,
+    "requestObservedToDestinationReceiptMs": null,
+    "retries": 0,
+    "gas": []
+  },
+  "failures": [
+    {
+      "step": "reemit-replay",
+      "reason": "Missing or invalid parameters.\nDouble check you have provided the correct parameters.\n\nURL: https://lasna-rpc.rnk.dev/\nRequest body: {\"method\":\"eth_sendRawTransaction\",\"params\":[\"0x02f901718351257713808537e11d60008307e868943855457ec6e422aeffc0f807d967428ff9be106580b90104956aff9e000000000000000000000000640d9bbd20c4ef566a2f29b1ffd35277f36199b5ceff8c1d65e9562e3443b870eed6ca14a95735653dc081c4e7e9fc5bd3073bcf00000000000000000000000000000000000000000000000000000000001e848000000000000000000000000000000"
+    }
+  ],
+  "notes": null,
+  "reproduce": ["pnpm evidence:verify evidence/runs/reemit-replay-20261205T065426Z-5935.json"]
+}

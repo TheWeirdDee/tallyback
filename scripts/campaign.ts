@@ -1,5 +1,5 @@
 /**
- * pnpm campaign:live [--run] [--max <n>] [--out evidence/runs]
+ * pnpm campaign:live [--run] [--max <n>] [--only <scenario,...>] [--out evidence/runs]
  *
  * The live measurement campaign: 40 real scenario runs in the cohorts the specification sets out. Without
  * --run it only reads the evidence already recorded, prints what is done and what is missing, checks the
@@ -311,10 +311,12 @@ async function rebalancePayers(): Promise<void> {
 }
 
 const max = Number(opt("max", "1000"));
+// --only a,b limits this session to those scenarios (for example the ones a funding shortfall still allows).
+const only = opt("only")?.split(",");
 let done = 0;
 let failed = 0;
 for (;;) {
-  const next = plan(runs)[0];
+  const next = plan(runs).find((x) => !only || only.includes(x));
   if (!next || done >= max) break;
   console.log(`\n=== campaign run ${done + 1}: ${next} ===`);
   await rebalancePayers().catch((e) =>
