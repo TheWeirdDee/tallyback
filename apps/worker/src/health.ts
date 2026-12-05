@@ -229,19 +229,21 @@ export async function checkSubscriptions(
   cronEnabled: boolean,
 ): Promise<"confirmed" | "missing" | "unknown"> {
   try {
+    type Filter = {
+      ChainId: number;
+      Contract: string | null;
+      Topics: (string | null)[];
+      Configs: { Contract: string; Active: boolean }[];
+    };
     const res = (await client.request({
       method: "rnk_getFilters" as never,
       params: [] as never,
-    })) as unknown as {
-      topicFilters: {
-        ChainId: number;
-        Contract: string | null;
-        Topics: (string | null)[];
-        Configs: { Contract: string; Active: boolean }[];
-      }[];
-    };
+    })) as unknown as { TopicFilters?: Filter[]; topicFilters?: Filter[] };
+    // Lasna answers with "TopicFilters"; accept either casing so a rename does not read as "unknown".
+    const filters = res.TopicFilters ?? res.topicFilters;
+    if (!Array.isArray(filters)) return "unknown";
     const coordinator = manifest.lasna.coordinator.address.toLowerCase();
-    const mine = res.topicFilters.filter((f) =>
+    const mine = filters.filter((f) =>
       f.Configs.some((c) => c.Contract.toLowerCase() === coordinator && c.Active),
     );
     const has = (chainId: number, contract: string, topic: string | null) =>

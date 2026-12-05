@@ -43,6 +43,12 @@ describe("subscription health respects the coordinator cron setting", () => {
       "confirmed",
     );
   });
+  it("reads the TopicFilters casing the Lasna RPC actually returns", async () => {
+    const lasna = { request: async () => ({ Version: 1, TopicFilters: paymentFilters }) };
+    expect(await checkSubscriptions(lasna as unknown as PublicClient, manifest, false)).toBe(
+      "confirmed",
+    );
+  });
   it("does not accept inactive subscriptions", async () => {
     const inactive = paymentFilters.map((f) => ({
       ...f,

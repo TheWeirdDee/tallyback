@@ -10,7 +10,7 @@ retries) by calling the coordinator's permissionless `processDue`; see [Known li
 
 |                        |                                                                                                                                  |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Live app**           | https://tallyback-chi.vercel.app                                                                                                 |
+| **Live app**           | https://tallyback-chi.vercel.app ([how to use it](https://tallyback-chi.vercel.app/guide))                                       |
 | **On-chain proof**     | https://tallyback-chi.vercel.app/proof: ten scenarios run live on the public testnets, every step linked to its explorer         |
 | **Demo video**         | _Link added with the submission (under three minutes)_                                                                           |
 | **Buildathon track**   | Reactive Omni Buildathon, **Every Second Counts**                                                                                |
@@ -142,9 +142,13 @@ re-read from the chains by `pnpm evidence:verify` (receipts, logs, balances and 
 
 ## Try it on the testnets
 
+**Step-by-step guide with expected screens: https://tallyback-chi.vercel.app/guide.** It has a no-wallet path
+(check the proof in three clicks) and a full payment path. In short:
+
 1. Get test USDC for Base Sepolia or Unichain Sepolia from [Circle's faucet](https://faucet.circle.com/) and a
    little ETH on the same network for fees. Registering an invoice also needs a small amount of lREACT on
-   Reactive Lasna ([how to get it](docs/runbook.md)).
+   Reactive Lasna: send about 0.002 Base Sepolia ETH to the faucet contract
+   `0x2afaFD298b23b62760711756088F75B7409f5967` and the same address receives about 0.2 lREACT.
 2. Open https://tallyback-chi.vercel.app, choose **Open app**, connect a wallet and sign in. Signing in sends
    nothing.
 3. Create an invoice, accept both networks and sign the registration. Wait until it shows as open.

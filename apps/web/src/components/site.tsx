@@ -6,6 +6,7 @@ import { LinkButton, Logo, TestnetChip } from "./ui";
 
 const nav = [
   { href: "/#how-it-works", label: "How it works" },
+  { href: "/guide", label: "How to use" },
   { href: "/proof", label: "On-chain proof" },
   { href: "/#faq", label: "FAQ" },
   { href: "/docs", label: "Docs" },
