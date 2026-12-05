@@ -44,6 +44,15 @@ export async function installWallet(
     return w;
   };
 
+  const walletRpc = async (id: number, method: string, params: unknown[]) => {
+    const r = await fetch(rpc[id]!, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    return ((await r.json()) as { result?: unknown }).result;
+  };
+
   await page.exposeFunction(
     "__tbWallet",
     async (method: string, params: unknown[]): Promise<unknown> => {
@@ -75,12 +84,25 @@ export async function installWallet(
           }
           const t = params[0] as { to?: Hex; data?: Hex; value?: Hex };
           const w = walletFor(chain);
+          // The public Lasna RPC sometimes reports nonce 0 for a busy account; ask for the latest count
+          // explicitly so the transaction is not built on a stale nonce.
+          const nonce =
+            chain === 5318007
+              ? Number.parseInt(
+                  (await walletRpc(chain, "eth_getTransactionCount", [
+                    account.address,
+                    "latest",
+                  ])) as string,
+                  16,
+                )
+              : undefined;
           const hash = await w.sendTransaction({
             account,
             chain: w.chain,
             to: t.to,
             data: t.data,
             value: t.value ? BigInt(t.value) : undefined,
+            ...(nonce !== undefined ? { nonce } : {}),
           });
           sent.push({ chainId: chain, hash, to: t.to ?? null });
           return hash;

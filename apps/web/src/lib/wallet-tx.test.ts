@@ -30,6 +30,17 @@ describe("describeWalletError", () => {
     );
   });
 
+  it("explains an unauthorized site (4100) instead of blaming the network switch", () => {
+    const inner = Object.assign(
+      new Error("The requested account and/or method has not been authorized by the user."),
+      { code: 4100 },
+    );
+    const wrapped = Object.assign(new Error("Failed to switch chain"), { cause: inner });
+    const r = describeWalletError(wrapped);
+    expect(r.message).toContain("has not approved this site");
+    expect(r.unknown).toBe(false);
+  });
+
   it("falls back to a safe message for anything else", () => {
     const r = describeWalletError("weird");
     expect(r.unknown).toBe(true);
